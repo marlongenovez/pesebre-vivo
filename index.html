@@ -313,54 +313,241 @@ scene.add(stable);
   for (let i = 0; i < 6; i++) add(stable, new THREE.CylinderGeometry(0.05, 0.05, 0.9, 5), wood, 3.2 + i * 0.55, 0.45, 1.8 + i * 0.25);
 }
 
-// ---------- Characters ----------
-function person({ h = 1.7, robe, cape, skin = 0xc99a73, head = null, kneel = false, staff = false, sash = null }) {
-  const g = new THREE.Group();
-  const bodyH = kneel ? h * 0.47 : h * 0.78;
-  add(g, new THREE.CylinderGeometry(0.14, 0.36, bodyH, 8), M(robe), 0, bodyH / 2, 0);
-  if (cape) {
-    const ch = bodyH * 0.9;
-    add(g, new THREE.CylinderGeometry(0.19, 0.4, ch, 8, 1, true, Math.PI * 0.55, Math.PI * 1.9), M(cape, { side: THREE.DoubleSide }), 0, bodyH - ch / 2 + 0.04, -0.02);
+// ---------- Characters: blocky voxel figures with pixel-art textures ----------
+let seedN = 7;
+const rnd = () => ((seedN = (seedN * 16807) % 2147483647) / 2147483647);
+const hexStr = (hex, f = 1) => {
+  const r = Math.min(255, Math.round(((hex >> 16) & 255) * f)), g = Math.min(255, Math.round(((hex >> 8) & 255) * f)), b = Math.min(255, Math.round((hex & 255) * f));
+  return `rgb(${r},${g},${b})`;
+};
+const pixMats = new Map();
+// Draw a small pixel texture. fn(p) where p(x, y, hex, f) paints one pixel.
+function pixMat(key, w, h, fn) {
+  if (pixMats.has(key)) return pixMats.get(key);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  const p = (x, y, hex, f = 1) => { ctx.fillStyle = hexStr(hex, f); ctx.fillRect(x, y, 1, 1); };
+  fn(p, w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+  t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.MeshLambertMaterial({ map: t });
+  pixMats.set(key, m);
+  return m;
+}
+const noisy = (p, w, h, base, amt = 0.16) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) p(x, y, base, 1 - amt / 2 + rnd() * amt); };
+const plain = (hex, amt = 0.16) => pixMat('n' + hex + amt, 8, 8, (p, w, h) => noisy(p, w, h, hex, amt));
+// Box with optional per-face materials: [+x, -x, +y, -y, +z(front), -z(back)]
+function vbox(parent, w, h, d, mat, x, y, z) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z); parent.add(m); return m;
+}
+function faceMat(o) {
+  const { skin, hair, beard, eyes = 0x2a1a10, head, kid } = o;
+  return pixMat('face' + [skin, hair, beard, head, kid].join(), 16, 16, p => {
+    noisy(p, 16, 16, skin, 0.08);
+    const frame = head === 'veil' ? o.veil : head === 'hood' ? o.hoodC : null;
+    if (frame) { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (y < 4 || x < 2 || x > 13) p(x, y, frame, 0.92 + rnd() * 0.12); for (let x = 2; x < 14; x++) p(x, 4, hair, 1); }
+    else if (hair != null) { for (let y = 0; y < 5; y++) for (let x = 0; x < 16; x++) p(x, y, hair, 0.9 + rnd() * 0.2); for (let y = 5; y < 8; y++) { p(0, y, hair); p(15, y, hair); } }
+    // brows, eyes, nose, mouth
+    const browC = hair != null ? hair : 0x3a2a1e;
+    for (const x of [3, 4, 5, 10, 11, 12]) p(x, 7, browC, 0.8);
+    for (const [x0, pup] of [[3, 5], [10, 10]]) { for (let x = x0; x < x0 + 3; x++) for (let y = 8; y < 10; y++) p(x, y, 0xffffff, 0.95); p(pup, 8, eyes); p(pup, 9, eyes); }
+    p(7, 10, skin, 0.82); p(8, 10, skin, 0.82); p(7, 11, skin, 0.78); p(8, 11, skin, 0.78);
+    if (beard != null) {
+      for (let y = 11; y < 16; y++) for (let x = 2; x < 14; x++) if (!(y === 11 && x > 5 && x < 10)) p(x, y, beard, 0.85 + rnd() * 0.25);
+      for (let x = 6; x < 10; x++) p(x, 13, 0x8a3b32);
+    } else { for (let x = 6; x < 10; x++) p(x, 13, 0xa04a40); p(5, 12, 0xa04a40, 0.9); p(10, 12, 0xa04a40, 0.9); }
+    if (kid || head === 'veil') { p(3, 11, 0xe08a80, 1); p(12, 11, 0xe08a80, 1); } // rosy cheeks
+  });
+}
+function headSideMat(o, back) {
+  const { skin, hair, head } = o;
+  const frame = head === 'veil' ? o.veil : head === 'hood' ? o.hoodC : null;
+  return pixMat('hs' + [skin, hair, head, frame, back].join(), 16, 16, p => {
+    if (frame) { noisy(p, 16, 16, frame, 0.12); return; }
+    noisy(p, 16, 16, skin, 0.08);
+    const hc = hair != null ? hair : skin;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (back ? y < 11 : (y < 5 || (x > 9 && y < 10))) p(x, y, hc, 0.88 + rnd() * 0.24);
+    if (!back) { p(5, 9, skin, 0.8); p(6, 9, skin, 0.8); p(5, 10, skin, 0.8); } // ear
+  });
+}
+// Cloth with detail: seam, trims, belt, buttons, collar, stripes (Andean poncho)
+function clothMat(key, base, o = {}) {
+  return pixMat('cl' + key + base + JSON.stringify(o), 16, 16, p => {
+    noisy(p, 16, 16, base, 0.14);
+    if (o.seam) for (let y = 0; y < 16; y++) p(7, y, base, 0.75);
+    if (o.trim != null) for (let y = 14; y < 16; y++) for (let x = 0; x < 16; x++) p(x, y, o.trim, (x + y) % 2 ? 1 : 0.85);
+    if (o.belt != null) for (let x = 0; x < 16; x++) { p(x, 14, o.belt); p(x, 15, o.belt, 0.8); }
+    if (o.buttons) for (let y = 3; y < 16; y += 3) p(7, y, 0x55555f), p(8, y, 0x55555f, 0.8);
+    if (o.collar != null) for (let x = 5; x < 11; x++) { p(x, 0, o.collar); p(x, 1, o.collar); }
+    if (o.vneck != null) for (let y = 0; y < 4; y++) for (let x = 7 - (3 - y); x <= 8 + (3 - y); x++) if (y < 3) p(x, y, o.vneck);
+    if (o.stripes) o.stripes.forEach((c, i) => { for (let x = 0; x < 16; x++) { p(x, 3 + i * 4, c); p(x, 4 + i * 4, c, x % 4 < 2 ? 1 : 0.7); } });
+    if (o.gold) for (let x = 0; x < 16; x++) { p(x, 0, 0xe9b949); if (x % 3 === 0) p(x, 1, 0xe9b949); }
+  });
+}
+const U = (h) => h / 32;
+function person(o) {
+  const { h = 1.7, robe, cape = null, poncho = null, skin = 0xc99a73, hair = 0x3b2a1e, beard = null, head = null, kneel = false, staff = false, pose = 'pray', kid = false, buttons = false, collar = null, belt = 0x6b4b2e, veil = 0xf1ece0, hoodC = 0x9b7b52, hatC = 0x2b2522 } = o;
+  const u = U(h), g = new THREE.Group();
+  const fo = { skin, hair, beard, head, kid, veil, hoodC };
+  const torsoH = 11 * u, skirtH = kneel ? 6 * u : 13 * u;
+  const torsoY = kneel ? 5 * u : 12 * u;
+  // robe skirt (two tiers flare a little)
+  const robeFront = clothMat('rf', robe, { seam: true, trim: cape || robe });
+  const robeSide = clothMat('rs', robe, { trim: cape || robe });
+  const skirtMats = [robeSide, robeSide, plain(robe), plain(robe), robeFront, robeSide];
+  vbox(g, 9 * u, skirtH, 6 * u, skirtMats, 0, skirtH / 2, 0);
+  if (!kneel) vbox(g, 10 * u, 3 * u, 7 * u, skirtMats, 0, 1.5 * u, 0);
+  else vbox(g, 9 * u, 3 * u, 9 * u, skirtMats, 0, 1.5 * u, 1.5 * u); // folded knees
+  // torso
+  const torsoFront = clothMat('tf', robe, { belt, buttons, collar, vneck: collar == null && !buttons ? skin : null });
+  const torsoSide = clothMat('ts', robe, { belt });
+  vbox(g, 8 * u, torsoH, 4.5 * u, [torsoSide, torsoSide, plain(robe), plain(robe), torsoFront, torsoSide], 0, torsoY + torsoH / 2, 0);
+  // mantle / cape on the back and shoulders
+  if (cape != null) {
+    const cm = clothMat('cape', cape, { gold: o.goldTrim });
+    const backH = torsoH + skirtH - 2 * u;
+    vbox(g, 9.5 * u, backH, 1 * u, cm, 0, torsoY + torsoH - backH / 2 + 0.5 * u, -2.9 * u);
+    vbox(g, 10 * u, 2 * u, 6 * u, cm, 0, torsoY + torsoH + 0.5 * u, -0.3 * u);
+    for (const s of [-1, 1]) vbox(g, 1.5 * u, torsoH + skirtH * 0.7, 1 * u, cm, s * 4.3 * u, torsoY + torsoH - (torsoH + skirtH * 0.7) / 2, 2.5 * u);
   }
-  if (sash) for (let i = 0; i < 3; i++) add(g, new THREE.CylinderGeometry(0.2 + i * 0.045, 0.22 + i * 0.045, 0.05, 8), M(sash[i % sash.length]), 0, bodyH - 0.25 - i * 0.18, 0);
-  add(g, new THREE.SphereGeometry(0.18, 8, 6), M(cape || robe), 0, bodyH - 0.04, 0).scale.set(1.2, 0.6, 0.9);
-  const sh = bodyH - 0.06;
-  limb(g, [0.2, sh, 0], [0.08, sh - 0.32, 0.22], 0.055, M(cape || robe));
-  limb(g, [-0.2, sh, 0], [-0.08, sh - 0.32, 0.22], 0.055, M(cape || robe));
-  add(g, new THREE.SphereGeometry(0.05, 6, 5), M(skin), 0.05, sh - 0.33, 0.25);
-  add(g, new THREE.SphereGeometry(0.05, 6, 5), M(skin), -0.05, sh - 0.33, 0.25);
-  const hy = bodyH + 0.14;
-  add(g, new THREE.IcosahedronGeometry(0.13, 1), M(skin), 0, hy, 0);
-  if (head === 'veil') {
-    add(g, new THREE.SphereGeometry(0.16, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.6), M(0xf1ece0), 0, hy + 0.01, -0.02);
-    add(g, new THREE.CylinderGeometry(0.15, 0.25, 0.45, 8, 1, true, Math.PI * 0.6, Math.PI * 1.8), M(0xf1ece0, { side: THREE.DoubleSide }), 0, hy - 0.2, -0.02);
-  } else if (head === 'hood') {
-    add(g, new THREE.SphereGeometry(0.16, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.6), M(0x9b7b52), 0, hy + 0.01, -0.02);
-    add(g, new THREE.ConeGeometry(0.1, 0.18, 6), M(0x5a4030), 0, hy - 0.12, 0.08).rotation.x = Math.PI; // beard
+  if (poncho) {
+    const pm = clothMat('poncho', poncho[0], { stripes: poncho.slice(1) });
+    vbox(g, 11 * u, 9 * u, 6 * u, [pm, pm, plain(poncho[0]), plain(poncho[0]), pm, pm], 0, torsoY + torsoH - 4 * u, 0);
+  }
+  // arms
+  const sleeve = cape != null && !poncho ? cape : poncho ? poncho[0] : robe;
+  const shoulderY = torsoY + torsoH - 1.5 * u;
+  const arms = [];
+  for (const s of [-1, 1]) {
+    const a = new THREE.Group(); a.position.set(s * 5.4 * u, shoulderY, 0); g.add(a);
+    vbox(a, 3.2 * u, 9 * u, 3.2 * u, plain(sleeve, 0.12), 0, -4 * u, 0);
+    vbox(a, 3.6 * u, 2 * u, 3.6 * u, plain(sleeve, 0.2), 0, -8.5 * u, 0);
+    vbox(a, 2.6 * u, 2.6 * u, 2.6 * u, plain(skin, 0.08), 0, -10.6 * u, 0);
+    if (pose === 'pray') { a.rotation.x = -1.05; a.rotation.z = -s * 0.32; }
+    else if (pose === 'hold') { a.rotation.x = s > 0 ? -0.45 : -0.15; }
+    else if (pose === 'gift') { a.rotation.x = -1.15; a.rotation.z = -s * 0.18; }
+    else if (pose === 'open') { a.rotation.x = -0.5; a.rotation.z = s * 0.6; }
+    arms.push(a);
+  }
+  // head
+  const hy = torsoY + torsoH + 4.3 * u;
+  const hd = new THREE.Group(); hd.position.set(0, hy, 0); g.add(hd);
+  const side = headSideMat(fo, false), back = headSideMat(fo, true);
+  const topC = head === 'veil' ? veil : head === 'hood' ? hoodC : hair != null ? hair : skin;
+  vbox(hd, 8 * u, 8 * u, 8 * u, [side, side, plain(topC), plain(skin), faceMat(fo), back], 0, 0, 0);
+  if (beard != null) vbox(hd, 6 * u, 2.5 * u, 1.2 * u, plain(beard, 0.25), 0, -4.6 * u, 3.6 * u);
+  if (head === 'veil' || head === 'hood') {
+    const fc = head === 'veil' ? veil : hoodC;
+    const fm = plain(fc, 0.14);
+    vbox(hd, 9.4 * u, 1.2 * u, 9 * u, fm, 0, 4.4 * u, -0.3 * u);
+    vbox(hd, 9.4 * u, 10 * u, 1.2 * u, fm, 0, -0.6 * u, -4.4 * u);
+    for (const s of [-1, 1]) vbox(hd, 1.2 * u, 10 * u, 9 * u, fm, s * 4.7 * u, -0.6 * u, -0.3 * u);
   } else if (head === 'hat') {
-    add(g, new THREE.CylinderGeometry(0.3, 0.3, 0.025, 12), M(0x2b2522), 0, hy + 0.1, 0);
-    add(g, new THREE.CylinderGeometry(0.12, 0.14, 0.16, 10), M(0x2b2522), 0, hy + 0.19, 0);
+    vbox(hd, 14 * u, 0.8 * u, 14 * u, plain(hatC, 0.1), 0, 4.3 * u, 0);
+    vbox(hd, 8.6 * u, 4 * u, 8.6 * u, plain(hatC, 0.1), 0, 6.5 * u, 0);
+    vbox(hd, 8.8 * u, 1 * u, 8.8 * u, plain(0xb3262e, 0.1), 0, 5 * u, 0);
   } else if (head === 'crown') {
-    const gold = M(0xe9b949, { emissive: 0x5a3a00 });
-    add(g, new THREE.CylinderGeometry(0.15, 0.14, 0.09, 10, 1, true), gold, 0, hy + 0.13, 0);
-    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; add(g, new THREE.ConeGeometry(0.025, 0.08, 4), gold, Math.cos(a) * 0.14, hy + 0.21, Math.sin(a) * 0.14); }
-    add(g, new THREE.ConeGeometry(0.1, 0.2, 6), M(0xe8e4dc), 0, hy - 0.13, 0.08).rotation.x = Math.PI;
-  } else if (head === 'hair') {
-    add(g, new THREE.SphereGeometry(0.14, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), M(0x1d1712), 0, hy + 0.02, -0.01);
+    const gm = new THREE.MeshLambertMaterial({ color: 0xe9b949, emissive: 0x4a3000 });
+    for (const [w, d, x, z] of [[9 * u, 1 * u, 0, 4 * u], [9 * u, 1 * u, 0, -4 * u], [1 * u, 9 * u, 4 * u, 0], [1 * u, 9 * u, -4 * u, 0]]) vbox(hd, w, 2 * u, d, gm, x, 4.8 * u, z);
+    for (const [x, z] of [[-4, -4], [4, -4], [-4, 4], [4, 4], [0, 4], [0, -4], [4, 0], [-4, 0]]) vbox(hd, 1 * u, 1.6 * u, 1 * u, gm, x * u, 6.4 * u, z * u);
+    vbox(hd, 1.2 * u, 1.2 * u, 0.6 * u, new THREE.MeshBasicMaterial({ color: 0xd2283a }), 0, 4.8 * u, 4.6 * u);
   } else if (head === 'turban') {
-    add(g, new THREE.TorusGeometry(0.13, 0.06, 6, 12), M(0xf3efe4), 0, hy + 0.09, 0).rotation.x = Math.PI / 2;
-    add(g, new THREE.SphereGeometry(0.12, 8, 6), M(0xf3efe4), 0, hy + 0.13, 0);
-    add(g, new THREE.OctahedronGeometry(0.03), M(0xc0283a, { emissive: 0x400010 }), 0, hy + 0.12, 0.17);
+    const tm = clothMat('turb', 0xf3efe4, { stripes: [0xd9cfb8] });
+    vbox(hd, 9.6 * u, 4 * u, 9.6 * u, tm, 0, 5 * u, 0);
+    vbox(hd, 7 * u, 2.4 * u, 7 * u, tm, 0, 8 * u, 0);
+    vbox(hd, 1.4 * u, 1.4 * u, 0.6 * u, new THREE.MeshBasicMaterial({ color: 0x2f9a6a }), 0, 5 * u, 4.9 * u);
   }
-  if (staff) limb(g, [0.32, 0, 0.12], [0.32, h + 0.15, 0.12], 0.025, M(0x6b4528));
+  if (staff) {
+    const wm = plain(0x6b4528, 0.2);
+    vbox(g, 1.1 * u, h * 1.02, 1.1 * u, wm, 5.4 * u, h * 0.51, 4.6 * u);
+    vbox(g, 1.1 * u, 1.1 * u, 3 * u, wm, 5.4 * u, h * 1.02, 3.6 * u);
+  }
+  g.userData.arms = arms; g.userData.head = hd;
   return g;
 }
 const face = (o, x, z) => o.lookAt(x, o.position.y, z);
+// Generic voxel animal face texture
+function animalFace(key, base, muzzle, eyes = true) {
+  return pixMat('af' + key, 16, 16, p => {
+    noisy(p, 16, 16, base, 0.12);
+    if (eyes) for (const x of [3, 11]) { p(x, 5, 0xffffff); p(x + 1, 5, 0x1a1210); p(x, 6, 0x1a1210); p(x + 1, 6, 0x1a1210); }
+    if (muzzle != null) for (let y = 9; y < 16; y++) for (let x = 3; x < 13; x++) p(x, y, muzzle, 0.92 + rnd() * 0.12);
+    if (muzzle != null) { p(5, 11, 0x2a1a14); p(10, 11, 0x2a1a14); for (let x = 6; x < 10; x++) p(x, 14, 0x5a3a30); }
+  });
+}
+function hide(key, base, spot) {
+  return pixMat('hide' + key, 16, 16, p => {
+    noisy(p, 16, 16, base, 0.16);
+    if (spot != null) for (let i = 0; i < 3; i++) { const cx = 2 + Math.floor(rnd() * 11), cy = 2 + Math.floor(rnd() * 11); for (let y = cy; y < cy + 3; y++) for (let x = cx; x < cx + 3 + (i % 2); x++) p(x, y, spot, 0.95); }
+  });
+}
+// Ox and donkey (front is +z)
+function animal(kind) {
+  const g = new THREE.Group(), u = 1 / 16;
+  const isOx = kind === 'ox';
+  const base = isOx ? 0x7b5132 : 0x8a8580, light = isOx ? 0xd8c2a0 : 0xdad4ca;
+  const bw = (isOx ? 12 : 9) * u, bh = (isOx ? 11 : 9) * u, bl = (isOx ? 22 : 17) * u, legH = 11 * u;
+  const hm = hide(kind, base, isOx ? 0xe8dcc6 : null);
+  const belly = pixMat('belly' + kind, 16, 16, p => { noisy(p, 16, 16, base, 0.16); for (let y = 11; y < 16; y++) for (let x = 0; x < 16; x++) p(x, y, light, 0.95); });
+  vbox(g, bw, bh, bl, [belly, belly, hm, plain(light), hm, hm], 0, legH + bh / 2, 0);
+  const lw = (isOx ? 4 : 3) * u;
+  const legM = pixMat('leg' + kind, 8, 16, p => { noisy(p, 8, 16, base, 0.14); for (let y = 13; y < 16; y++) for (let x = 0; x < 8; x++) p(x, y, 0x2b2320); });
+  for (const x of [-1, 1]) for (const z of [-1, 1]) vbox(g, lw, legH, lw, legM, x * (bw / 2 - lw / 2 - u), legH / 2, z * (bl / 2 - lw / 2 - u));
+  const neck = new THREE.Group(); neck.position.set(0, legH + bh - 2 * u, bl / 2 - 2 * u); g.add(neck);
+  if (isOx) {
+    vbox(neck, 9 * u, 8 * u, 7 * u, [hm, hm, hm, plain(base), animalFace('ox', base, null), hm], 0, -1 * u, 4.5 * u);
+    vbox(neck, 8 * u, 4 * u, 3 * u, [plain(light), plain(light), plain(light), plain(light), animalFace('oxm', light, light, false), plain(light)], 0, -4 * u, 9 * u);
+    const horn = plain(0xeae2cf, 0.1);
+    for (const s of [-1, 1]) { vbox(neck, 3.5 * u, 1.5 * u, 1.5 * u, horn, s * 6 * u, 2.5 * u, 4 * u); vbox(neck, 1.5 * u, 2.5 * u, 1.5 * u, horn, s * 7.2 * u, 4.2 * u, 4 * u); vbox(neck, 2.5 * u, 1.5 * u, 1 * u, plain(base), s * 5.5 * u, 0.5 * u, 2 * u); }
+    const m = new THREE.Object3D(); m.position.set(0, -4 * u, 10.5 * u); neck.add(m); g.userData.mouth = m;
+  } else {
+    const nk = new THREE.Group(); nk.rotation.x = 0.5; neck.add(nk);
+    vbox(nk, 5 * u, 10 * u, 5 * u, hm, 0, 4 * u, 0);
+    vbox(nk, 1.6 * u, 10 * u, 6 * u, plain(0x3a3330, 0.2), 0, 4.5 * u, -1.2 * u); // mane
+    const head = new THREE.Group(); head.position.set(0, 9 * u, 1 * u); head.rotation.x = 1.35; nk.add(head);
+    const dsf = pixMat('dside', 16, 16, p => { noisy(p, 16, 16, base, 0.12); p(10, 4, 0xffffff); p(11, 4, 0x1a1210); p(11, 5, 0x1a1210); p(10, 5, 0x1a1210); for (let y = 0; y < 16; y++) for (let x = 0; x < 4; x++) p(x, y, light, 0.95); });
+    vbox(head, 6 * u, 10 * u, 6 * u, [dsf, dsf, hm, plain(light), animalFace('dk', base, null, false), hm], 0, 4 * u, 0);
+    const L = plain(light);
+    vbox(head, 5.6 * u, 4 * u, 6.4 * u, [L, L, animalFace('dkm', light, light, false), L, L, L], 0, 9 * u, 0);
+    for (const s of [-1, 1]) { const e = vbox(head, 2 * u, 1.5 * u, 7 * u, plain(base), s * 2 * u, -0.5 * u, -4.5 * u); e.rotation.z = s * 0.3; }
+    const m = new THREE.Object3D(); m.position.set(0, 11 * u, 0); head.add(m); g.userData.mouth = m;
+  }
+  const tail = new THREE.Group(); tail.position.set(0, legH + bh - 1 * u, -bl / 2); g.add(tail);
+  vbox(tail, 1.2 * u, 9 * u, 1.2 * u, plain(base), 0, -4.5 * u, -0.6 * u);
+  vbox(tail, 2 * u, 2.5 * u, 2 * u, plain(0x2b2320), 0, -9.5 * u, -0.6 * u);
+  g.userData.neck = neck; g.userData.tail = tail;
+  return g;
+}
+// Sheep (front is +z)
+function sheep() {
+  const g = new THREE.Group(), u = 1 / 16;
+  const woolM = pixMat('wool', 16, 16, p => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p(x, y, 0xeee8da, ((x >> 1) + (y >> 1)) % 3 === 0 ? 0.86 : 0.97 + rnd() * 0.06); });
+  vbox(g, 10 * u, 9 * u, 14 * u, woolM, 0, 6 * u + 4.5 * u, 0);
+  vbox(g, 8 * u, 2 * u, 10 * u, woolM, 0, 15.5 * u, 0);
+  const legM = pixMat('sleg', 8, 16, p => { noisy(p, 8, 16, 0xeee8da, 0.1); for (let y = 6; y < 16; y++) for (let x = 0; x < 8; x++) p(x, y, 0x2b2522, 0.9 + rnd() * 0.2); });
+  for (const x of [-3, 3]) for (const z of [-5, 5]) vbox(g, 3 * u, 7 * u, 3 * u, legM, x * u, 3.5 * u, z * u);
+  const head = new THREE.Group(); head.position.set(0, 11 * u, 7 * u); g.add(head);
+  const sf = pixMat('sface', 16, 16, p => {
+    noisy(p, 16, 16, 0x2b2522, 0.15);
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 16; x++) p(x, y, 0xeee8da, 0.95 + rnd() * 0.05);
+    for (const x of [3, 11]) { p(x, 6, 0xffffff); p(x + 1, 6, 0xffffff); p(x + 1, 7, 0x111111); p(x, 7, 0xffffff); }
+    for (let x = 6; x < 10; x++) { p(x, 11, 0xd89a9a); p(x, 12, 0xd89a9a, 0.9); }
+  });
+  const sd = plain(0x2b2522, 0.15);
+  vbox(head, 6 * u, 6 * u, 7 * u, [sd, sd, woolM, sd, sf, sd], 0, 0, 3 * u);
+  vbox(head, 7 * u, 2.5 * u, 4 * u, woolM, 0, 3.4 * u, 1.5 * u);
+  for (const s of [-1, 1]) vbox(head, 2.5 * u, 1.2 * u, 2 * u, sd, s * 4.2 * u, 1.5 * u, 2 * u);
+  const m = new THREE.Object3D(); m.position.set(0, -1 * u, 7 * u); head.add(m);
+  g.userData.head = head; g.userData.mouth = m;
+  return g;
+}
 
 // Mary and Joseph
-const mary = person({ h: 1.65, robe: 0xe7dccb, cape: 0x2f5fa8, skin: 0xd2a27c, head: 'veil', kneel: true });
+const mary = person({ h: 1.65, robe: 0xe7dccb, cape: 0x2f5fa8, skin: 0xd2a27c, hair: 0x4a2e1c, head: 'veil', veil: 0x2f5fa8, kneel: true, belt: 0x2f5fa8, goldTrim: true });
 mary.position.set(-0.85, 0.08, 0.35); face(mary, 0, 0.1); scene.add(mary);
-const joseph = person({ h: 1.8, robe: 0x7a4e2a, cape: 0xa48a62, skin: 0xb8865e, head: 'hood', staff: true });
+const joseph = person({ h: 1.8, robe: 0x7a4e2a, cape: 0xa48a62, skin: 0xb8865e, hair: 0x4a3020, beard: 0x4a3020, head: 'hood', hoodC: 0xa48a62, staff: true, pose: 'hold' });
 joseph.position.set(1.0, 0.08, -0.25); face(joseph, 0, 0.1); scene.add(joseph);
 
 // Manger and Child
@@ -377,9 +564,11 @@ const babyGlow = glow(0xffe2a0, 2.6, 0);
     limb(manger, [x, 0, -0.25], [x, 0.55, 0.15], 0.04, wood);
     limb(manger, [x, 0, 0.25], [x, 0.55, -0.15], 0.04, wood);
   }
-  const swaddle = add(manger, new THREE.CapsuleGeometry(0.1, 0.28, 4, 8), M(0xf5efe2, { emissive: 0x000000 }), -0.05, 0.82, 0);
-  swaddle.rotation.z = Math.PI / 2;
-  add(manger, new THREE.SphereGeometry(0.085, 10, 8), M(0xe0b08a), 0.24, 0.84, 0);
+  const sw = clothMat('swaddle', 0xf5efe2, { stripes: [0xe6dcc6, 0xe6dcc6] });
+  vbox(manger, 0.36, 0.16, 0.2, sw, -0.06, 0.83, 0);
+  const bf = faceMat({ skin: 0xe8b894, hair: 0x6a4a30, kid: true });
+  const bs = plain(0xe8b894, 0.06);
+  vbox(manger, 0.15, 0.15, 0.15, [plain(0x6a4a30, 0.1), bs, bf, bs, bs, bs], 0.2, 0.85, 0).rotation.z = 0; // face looks up
   halo.position.set(0.24, 0.98, 0); halo.visible = false; manger.add(halo);
   babyGlow.position.set(0.05, 0.9, 0); manger.add(babyGlow);
 }
@@ -390,43 +579,10 @@ makeTappable(manger, 0.6, new THREE.Vector3(0, 0.75, 0), () => {
 }, 'Niño Jesús');
 
 // Ox and donkey
-function animal(kind) {
-  const g = new THREE.Group();
-  const isOx = kind === 'ox';
-  const c = isOx ? 0x7b5132 : 0x8a8580, light = isOx ? 0xd8c2a0 : 0xd6d0c6;
-  const bh = isOx ? 0.75 : 0.6, len = isOx ? 1.5 : 1.15, w = isOx ? 0.72 : 0.5;
-  add(g, new THREE.BoxGeometry(w, bh, len), M(c), 0, 0.7 + bh / 2 - 0.1, 0);
-  const legH = 0.7;
-  for (const x of [-w / 2 + 0.1, w / 2 - 0.1]) for (const z of [-len / 2 + 0.15, len / 2 - 0.15]) add(g, new THREE.CylinderGeometry(0.07, 0.06, legH, 5), M(c), x, legH / 2, z);
-  const neck = new THREE.Group(); neck.position.set(0, 0.7 + bh - 0.15, len / 2 - 0.05); g.add(neck);
-  const headLen = isOx ? 0.5 : 0.6;
-  const head = add(neck, new THREE.BoxGeometry(isOx ? 0.42 : 0.3, isOx ? 0.4 : 0.32, headLen), M(c), 0, 0.15, 0.25);
-  head.rotation.x = isOx ? 0.35 : 0.55;
-  add(neck, new THREE.BoxGeometry(isOx ? 0.38 : 0.24, 0.2, 0.18), M(light), 0, isOx ? 0.0 : -0.04, 0.52);
-  if (isOx) { for (const s of [-1, 1]) { const h = add(neck, new THREE.ConeGeometry(0.04, 0.3, 5), M(0xeae2cf), s * 0.27, 0.4, 0.15); h.rotation.z = -s * 1.0; } }
-  else { for (const s of [-1, 1]) { const e = add(neck, new THREE.BoxGeometry(0.07, 0.36, 0.05), M(c), s * 0.11, 0.5, 0.08); e.rotation.z = -s * 0.25; } }
-  const tail = new THREE.Group(); tail.position.set(0, 0.7 + bh - 0.15, -len / 2); g.add(tail);
-  limb(tail, [0, 0, 0], [0, -0.55, -0.08], 0.025, M(c));
-  g.userData.neck = neck; g.userData.tail = tail;
-  return g;
-}
 const ox = animal('ox'); ox.position.set(-1.75, 0.08, -0.85); face(ox, 0, 0.2); scene.add(ox);
 const donkey = animal('donkey'); donkey.position.set(1.85, 0.08, 0.25); face(donkey, 0.1, 0.5); scene.add(donkey);
 
 // Sheep
-function sheep() {
-  const g = new THREE.Group();
-  const wool = M(0xeee8da), dark = M(0x2b2522);
-  add(g, new THREE.IcosahedronGeometry(0.32, 1), wool, 0, 0.5, 0).scale.set(1, 0.9, 1.3);
-  for (let i = 0; i < 5; i++) add(g, new THREE.IcosahedronGeometry(0.15, 0), wool, (Math.random() - 0.5) * 0.35, 0.68 + Math.random() * 0.08, (Math.random() - 0.5) * 0.5);
-  const head = new THREE.Group(); head.position.set(0, 0.62, 0.42); g.add(head);
-  add(head, new THREE.BoxGeometry(0.17, 0.2, 0.26), dark, 0, 0, 0.06);
-  for (const s of [-1, 1]) add(head, new THREE.BoxGeometry(0.12, 0.04, 0.06), dark, s * 0.12, 0.05, 0).rotation.z = s * -0.4;
-  add(head, new THREE.IcosahedronGeometry(0.1, 0), wool, 0, 0.12, -0.02);
-  for (const x of [-0.14, 0.14]) for (const z of [-0.25, 0.25]) add(g, new THREE.CylinderGeometry(0.035, 0.03, 0.38, 5), dark, x, 0.19, z);
-  g.userData.head = head;
-  return g;
-}
 const flock = [];
 const sheepSpots = [[3.6, 3.4], [4.4, 4.6], [5.2, 2.8], [7.4, 4.4], [3.0, 5.4], [-4.2, 3.8], [-5.2, 4.9], [-3.4, 5.6]];
 for (const [x, z] of sheepSpots) {
@@ -449,7 +605,7 @@ const shepherdLines = [
 ];
 const shepherds = [];
 for (const [x, z, poncho] of [[4.6, 2.2, 0xb3262e], [5.9, 1.2, 0x2d6a8e]]) {
-  const p = person({ h: 1.75, robe: 0x5b4636, cape: poncho, skin: 0xb07a52, head: 'hat', staff: true, sash: [0xf2c35b, 0x1f1f1f, 0xffffff] });
+  const p = person({ h: 1.75, robe: 0x5b4636, poncho: [poncho, 0xf2c35b, 0x1f1f1f, 0xffffff], skin: 0xb07a52, hair: 0x1d1712, head: 'hat', staff: true, pose: 'hold' });
   p.position.set(x, 0, z); face(p, 0, 0.3); scene.add(p);
   let i = Math.floor(Math.random() * shepherdLines.length);
   makeTappable(p, 0.6, new THREE.Vector3(0, 1.0, 0), () => {
@@ -464,13 +620,12 @@ const boscoLines = [
   'Buenos cristianos y honrados ciudadanos.',
   'Hagan el bien, sean alegres y dejen cantar a los pajaritos.'
 ];
-const bosco = person({ h: 1.72, robe: 0x17171b, cape: 0x202026, skin: 0xd9ab86, head: 'hair', staff: true });
+const bosco = person({ h: 1.72, robe: 0x1b1b20, skin: 0xd9ab86, hair: 0x2a1d14, buttons: true, collar: 0xf4f1ea, belt: 0x1b1b20, pose: 'open' });
 bosco.position.set(4.9, 0, 4.3); face(bosco, 0, 0.3); scene.add(bosco);
 {
   // white collar and two children at his side
-  add(bosco, new THREE.CylinderGeometry(0.1, 0.12, 0.05, 10), M(0xf4f1ea), 0, 1.36, 0);
   for (const [x, z, c] of [[-0.55, 0.15, 0xc0392b], [0.6, 0.05, 0x2f6db5]]) {
-    const kid = person({ h: 1.1, robe: 0x3a3226, cape: c, skin: 0xc28d63, head: 'hair' });
+    const kid = person({ h: 1.1, robe: c, skin: 0xc28d63, hair: 0x2a1d14, kid: true, pose: 'hold', belt: 0x3a3226 });
     kid.position.set(x, 0, z); bosco.add(kid);
   }
   let i = 0;
@@ -512,16 +667,18 @@ const flames = [];
 // Angel
 const angel = new THREE.Group();
 {
-  const body = person({ h: 1.6, robe: 0xf7f3ea, cape: 0xf2e6c8, skin: 0xe2b48f });
+  const body = person({ h: 1.6, robe: 0xf7f3ea, skin: 0xe2b48f, hair: 0xe0b84a, belt: 0xe9b949, pose: 'open', goldTrim: true });
   angel.add(body);
-  const wingMat = M(0xfaf7f0, { side: THREE.DoubleSide, emissive: 0x332a18 });
+  const fm = pixMat('feather', 16, 16, p => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p(x, y, 0xfbf8f0, (x + (y >> 2)) % 4 === 0 ? 0.84 : 0.98); for (let x = 0; x < 16; x++) p(x, 0, 0xe9b949); });
   for (const s of [-1, 1]) {
-    const wing = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.1, 4, 1, true), wingMat);
-    wing.position.set(s * 0.42, 1.25, -0.12); wing.rotation.set(0.2, 0, s * 1.15); angel.add(wing);
+    const wing = new THREE.Group(); wing.position.set(s * 0.1, 1.15, -0.13); angel.add(wing);
+    vbox(wing, 0.55, 0.42, 0.05, fm, s * 0.3, 0.05, 0);
+    vbox(wing, 0.35, 0.3, 0.05, fm, s * 0.62, 0.15, 0);
+    vbox(wing, 0.4, 0.2, 0.05, fm, s * 0.35, -0.25, 0);
     angel.userData['w' + s] = wing;
   }
   const ah = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.015, 6, 24), new THREE.MeshBasicMaterial({ color: 0xffe08a }));
-  ah.rotation.x = Math.PI / 2; ah.position.y = 1.6; angel.add(ah);
+  ah.rotation.x = Math.PI / 2; ah.position.y = 1.72; angel.add(ah);
   const ag = glow(0xfff0c8, 3.2, 0.5); ag.position.y = 0.9; angel.add(ag);
   angel.position.set(-0.4, 3.55, 2.2);
   angel.scale.setScalar(0.85);
@@ -570,18 +727,18 @@ makeTappable(star, 1.6, new THREE.Vector3(), () => {
 // Three Kings, far on the dunes until the star calls them
 const kings = [];
 const kingDefs = [
-  { name: 'Melchor', robe: 0x6a2c8a, cape: 0xe0b23f, skin: 0xe0b08a, head: 'crown', gift: 0xe9b949, line: 'Soy Melchor y traigo oro para el Rey.' },
-  { name: 'Gaspar', robe: 0x2e6b48, cape: 0xb5452f, skin: 0xd6a07a, head: 'crown', gift: 0x9a6b3a, line: 'Soy Gaspar y traigo incienso para Dios.' },
-  { name: 'Baltasar', robe: 0xa8322b, cape: 0x23408a, skin: 0x6e4428, head: 'turban', gift: 0x3f6f73, line: 'Soy Baltasar y traigo mirra para el Hombre.' }
+  { name: 'Melchor', robe: 0x6a2c8a, cape: 0xe0b23f, skin: 0xe0b08a, hair: 0xe8e4dc, beard: 0xe8e4dc, head: 'crown', gift: 0xe9b949, line: 'Soy Melchor y traigo oro para el Rey.' },
+  { name: 'Gaspar', robe: 0x2e6b48, cape: 0xb5452f, skin: 0xd6a07a, hair: 0x7a4a24, beard: 0x7a4a24, head: 'crown', gift: 0x9a6b3a, line: 'Soy Gaspar y traigo incienso para Dios.' },
+  { name: 'Baltasar', robe: 0xa8322b, cape: 0x23408a, skin: 0x6e4428, hair: 0x1a1210, beard: 0x1a1210, head: 'turban', gift: 0x3f6f73, line: 'Soy Baltasar y traigo mirra para el Hombre.' }
 ];
 const kingEnd = [[-2.9, 2.0], [-3.6, 2.9], [-4.3, 1.6]];
 const kingPath = new THREE.CatmullRomCurve3([
   new THREE.Vector3(-24, 0, -20), new THREE.Vector3(-17, 0, -11), new THREE.Vector3(-11, 0, -2), new THREE.Vector3(-6.5, 0, 3.2), new THREE.Vector3(-3.6, 0, 2.2)
 ]);
 kingDefs.forEach((d, i) => {
-  const k = person({ h: 1.8, robe: d.robe, cape: d.cape, skin: d.skin, head: d.head });
-  const gift = add(k, new THREE.BoxGeometry(0.2, 0.18, 0.2), M(d.gift, { emissive: 0x221100 }), 0, 1.07, 0.3);
-  add(k, new THREE.BoxGeometry(0.22, 0.03, 0.22), M(0xf2c35b), 0, 1.17, 0.3);
+  const k = person({ h: 1.8, robe: d.robe, cape: d.cape, skin: d.skin, hair: d.hair, beard: d.beard, head: d.head, pose: 'gift', goldTrim: true, belt: 0xe9b949 });
+  const gift = add(k, new THREE.BoxGeometry(0.2, 0.18, 0.2), M(d.gift, { emissive: 0x221100 }), 0, 0.95, 0.5);
+
   k.userData = { ...k.userData, def: d, gift, delay: i * 0.05, arrived: false };
   const p0 = kingPath.getPointAt(0);
   k.position.set(p0.x + i * 1.4, 0, p0.z - i * 1.0);
@@ -923,10 +1080,10 @@ const mouthPos = new THREE.Vector3();
 function checkFeedByProximity() {
   if (!holding || !holding.userData.controller) return;
   const hp = new THREE.Vector3(); holding.getWorldPosition(hp);
-  const near = (obj, h, z, r) => { mouthPos.set(0, h, z); obj.localToWorld(mouthPos); return mouthPos.distanceTo(hp) < r; };
-  if (near(donkey, 1.15, 1.0, 0.35)) return feed(donkey, 'burro');
-  if (near(ox, 1.25, 1.15, 0.4)) return feed(ox, 'buey');
-  for (const s of flock) if (near(s, 0.62, 0.55, 0.3)) { s.userData.hop = 1; sfx.baa(); discover('ovejas'); return feed(s, 'oveja'); }
+  const near = (obj, r) => { obj.userData.mouth.getWorldPosition(mouthPos); return mouthPos.distanceTo(hp) < r; };
+  if (near(donkey, 0.4)) return feed(donkey, 'burro');
+  if (near(ox, 0.45)) return feed(ox, 'buey');
+  for (const s of flock) if (near(s, 0.3)) { s.userData.hop = 1; sfx.baa(); discover('ovejas'); return feed(s, 'oveja'); }
 }
 
 // ---------- Enter VR ----------
@@ -971,8 +1128,8 @@ renderer.setAnimationLoop(() => {
   halo.visible = babyOn; halo.rotation.y = t;
 
   angel.position.y = 3.55 + Math.sin(t * 1.3) * 0.08;
-  angel.userData.w1.rotation.z = 1.15 + Math.sin(t * 3) * 0.12;
-  angel.userData['w-1'].rotation.z = -1.15 - Math.sin(t * 3) * 0.12;
+  angel.userData.w1.rotation.y = -0.35 - Math.sin(t * 3) * 0.25;
+  angel.userData['w-1'].rotation.y = 0.35 + Math.sin(t * 3) * 0.25;
 
   fireLight.intensity = 7 + Math.sin(t * 13) * 1.2 + Math.sin(t * 7.3) * 0.8;
   flames.forEach((f, i) => { f.scale.y = 1 + Math.sin(t * (9 + i * 3)) * 0.15; f.rotation.y = t * (1 + i); });
