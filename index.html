@@ -549,11 +549,16 @@ function sheep() {
   return g;
 }
 
+const idlers = [];
+function idle(p, kind, ph = Math.random() * 6) {
+  p.userData.baseArms = p.userData.arms.map(a => [a.rotation.x, a.rotation.z]);
+  idlers.push({ p, kind, ph, w: 0 }); return p;
+}
 // Mary and Joseph
 const mary = person({ h: 1.65, robe: 0xe7dccb, cape: 0x2f5fa8, skin: 0xd2a27c, hair: 0x4a2e1c, head: 'veil', veil: 0x2f5fa8, kneel: true, belt: 0x2f5fa8, goldTrim: true });
-mary.position.set(-0.85, 0.08, 0.35); face(mary, 0, 0.1); scene.add(mary);
-const joseph = person({ h: 1.8, robe: 0x7a4e2a, cape: 0xa48a62, skin: 0xb8865e, hair: 0x4a3020, beard: 0x4a3020, head: 'hood', hoodC: 0xa48a62, staff: true, pose: 'hold' });
-joseph.position.set(1.0, 0.08, -0.25); face(joseph, 0, 0.1); scene.add(joseph);
+mary.position.set(-0.85, 0.08, 0.35); face(mary, 0, 0.1); scene.add(mary); idle(mary, 'pray', 0);
+const joseph = person({ h: 1.8, robe: 0x7a4e2a, cape: 0xa48a62, skin: 0xb8865e, hair: 0x4a3020, beard: 0x4a3020, head: 'hood', hoodC: 0xa48a62, staff: true, pose: 'pray' });
+joseph.position.set(1.0, 0.08, -0.25); face(joseph, 0, 0.1); scene.add(joseph); idle(joseph, 'pray', 1.7);
 
 // Manger and Child
 const manger = new THREE.Group();
@@ -616,7 +621,7 @@ for (const [x, z, poncho] of [[4.6, 2.2, 0xb3262e], [5.9, 1.2, 0x2d6a8e]]) {
   makeTappable(p, 0.6, new THREE.Vector3(0, 1.0, 0), () => {
     say(p, shepherdLines[i++ % shepherdLines.length], 2.4); discover('pastores'); sfx.chime();
   }, 'pastor');
-  shepherds.push(p);
+  shepherds.push(p); idle(p, 'look');
 }
 // Don Bosco, shepherd of the young, joins the shepherds by the fire
 const boscoLines = [
@@ -626,12 +631,12 @@ const boscoLines = [
   'Hagan el bien, sean alegres y dejen cantar a los pajaritos.'
 ];
 const bosco = person({ h: 1.72, robe: 0x1b1b20, skin: 0xd9ab86, hair: 0x2a1d14, buttons: true, collar: 0xf4f1ea, belt: 0x1b1b20, pose: 'open' });
-bosco.position.set(4.9, 0, 4.3); face(bosco, 0, 0.3); scene.add(bosco);
+bosco.position.set(4.9, 0, 4.3); face(bosco, 0, 0.3); scene.add(bosco); idle(bosco, 'bosco', 0);
 {
   // white collar and two children at his side
   for (const [x, z, c] of [[-0.55, 0.15, 0xc0392b], [0.6, 0.05, 0x2f6db5]]) {
     const kid = person({ h: 1.1, robe: c, skin: 0xc28d63, hair: 0x2a1d14, kid: true, pose: 'hold', belt: 0x3a3226 });
-    kid.position.set(x, 0, z); bosco.add(kid);
+    kid.position.set(x, 0, z); bosco.add(kid); idle(kid, 'look');
   }
   let i = 0;
   makeTappable(bosco, 0.7, new THREE.Vector3(0, 1.0, 0), () => {
@@ -673,7 +678,7 @@ const flames = [];
 const angel = new THREE.Group();
 {
   const body = person({ h: 1.6, robe: 0xf7f3ea, skin: 0xe2b48f, hair: 0xe0b84a, belt: 0xe9b949, pose: 'open', goldTrim: true });
-  angel.add(body);
+  angel.add(body); idle(body, 'angel', 0);
   const fm = pixMat('feather', 16, 16, p => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p(x, y, 0xfbf8f0, (x + (y >> 2)) % 4 === 0 ? 0.84 : 0.98); for (let x = 0; x < 16; x++) p(x, 0, 0xe9b949); });
   for (const s of [-1, 1]) {
     const wing = new THREE.Group(); wing.position.set(s * 0.1, 1.15, -0.13); angel.add(wing);
@@ -755,7 +760,7 @@ kingDefs.forEach((d, i) => {
     if (!starOn) { say(k, 'Esperamos una señal en el cielo…', 2.5, 4); return; }
     say(k, d.line, 2.5, 5);
   }, d.name);
-  kings.push(k);
+  kings.push(k); idle(k, 'king');
 });
 let kingsT = -1;
 const KINGS_SECS = 26;
@@ -1164,19 +1169,7 @@ if (navigator.xr && navigator.xr.isSessionSupported) {
   navigator.xr.isSessionSupported('immersive-vr').then(ok => { vrBtn.hidden = !ok; }).catch(() => {});
 }
 let savedCam = null;
-function btnTexture(label, color) {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d');
-  g.fillStyle = color; g.beginPath(); g.roundRect(4, 4, 248, 88, 40); g.fill();
-  g.fillStyle = '#1b1204'; g.font = '700 44px "Nunito Sans", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(label, 128, 50);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-const vrUI = new THREE.Group(), vrHits = [];
-function vrButton(label, color, x, onTap) {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.0975), new THREE.MeshBasicMaterial({ map: btnTexture(label, color), transparent: true, depthTest: false }));
-  m.renderOrder = 12; m.position.set(x, -0.5, -0.85); m.rotation.x = -0.55; vrUI.add(m);
-  const hit = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), HIT); hit.position.copy(m.position);
-  hit.userData.tap = onTap; hit.userData.name = 'vr-' + label; vrUI.add(hit); vrHits.push(hit);
-}
+const vrUI = new THREE.Group();
 let hintUntil = 0;
 const hintSprite = (() => {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 560; const g = c.getContext('2d');
@@ -1184,21 +1177,18 @@ const hintSprite = (() => {
   g.strokeStyle = '#f2c35b'; g.lineWidth = 6; g.stroke();
   g.textAlign = 'center'; g.fillStyle = '#f2c35b'; g.font = '56px Marcellus, Georgia, serif'; g.fillText('Cómo moverte', 512, 90);
   g.fillStyle = '#f6ecd6'; g.font = '600 38px "Nunito Sans", system-ui, sans-serif';
-  ['Joystick izquierdo: caminar (adelante, atrás, a los lados)', 'Joystick derecho: girar', 'Apunta al suelo y aprieta el gatillo: saltar ahí',
-   'Con las manos: apunta al suelo y pellizca', 'Mira hacia abajo: botones Reiniciar, Ayuda y Salir'].forEach((l, i) => g.fillText(l, 512, 190 + i * 70));
+  ['Joystick izquierdo: caminar', 'Joystick derecho: girar', 'Apunta al suelo y aprieta el gatillo: saltar ahí',
+   'Con las manos: apunta al suelo y pellizca'].forEach((l, i) => g.fillText(l, 512, 200 + i * 80));
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false }));
   s.renderOrder = 13; s.scale.set(1.5, 0.82, 1); s.position.set(0, 0.05, -1.5); s.visible = false; vrUI.add(s); return s;
 })();
-vrButton('Reiniciar', '#f6ecd6', -0.3, () => resetExperience());
-vrButton('Ayuda', '#bcd0ff', 0, () => { hintUntil = performance.now() + 15000; });
-vrButton('Salir', '#f2c35b', 0.3, () => { const s = renderer.xr.getSession(); if (s) s.end(); });
 renderer.xr.addEventListener('sessionstart', () => {
-  camera.add(vrUI); interactables.push(...vrHits); hintUntil = performance.now() + 20000;
-  captionEl.textContent = 'Realidad virtual activa. Para terminar, mira hacia abajo y toca Salir.';
+  camera.add(vrUI); hintUntil = performance.now() + 10000;
+  captionEl.textContent = 'Realidad virtual activa. Para salir, usa el botón del menú del Quest.';
 });
 renderer.xr.addEventListener('sessionend', () => {
-  camera.remove(vrUI); for (const h of vrHits) { const i = interactables.indexOf(h); if (i >= 0) interactables.splice(i, 1); }
+  camera.remove(vrUI);
 });
 vrBtn.addEventListener('click', async () => {
   try {
@@ -1262,7 +1252,7 @@ renderer.setAnimationLoop(() => {
   for (const a of [ox, donkey]) {
     const u = a.userData;
     if (u.eating > 0) { u.eating -= dt; u.neck.rotation.x = 0.25 + Math.sin(t * 12) * 0.12; u.tail.rotation.z = Math.sin(t * 16) * 0.6; }
-    else { u.neck.rotation.x = Math.sin(t * 0.6 + a.position.x) * 0.08; u.tail.rotation.z = Math.sin(t * 1.5) * 0.15; }
+    else { const d = Math.max(0, Math.sin(t * 0.32 + a.position.x * 2)); u.neck.rotation.x = d * d * 0.8 + (d > 0.6 ? Math.sin(t * 9) * 0.035 : 0); u.tail.rotation.z = Math.sin(t * 1.5) * 0.15; }
   }
 
   // kings walk
@@ -1288,6 +1278,35 @@ renderer.setAnimationLoop(() => {
       });
       say(kings[0], 'Hemos venido a adorar al Niño. Traemos oro, incienso y mirra.', 2.5, 6);
       sfx.bells(); discover('reyes');
+    }
+  }
+
+  // idle motion for the figures (a few cheap rotations per frame)
+  for (const it of idlers) {
+    const u = it.p.userData, A = u.arms, B = u.baseArms, H = u.head, ph = it.ph;
+    const s1 = Math.sin(t * 0.9 + ph), s2 = Math.sin(t * 1.4 + ph * 2);
+    switch (it.kind) {
+      case 'pray':
+        H.rotation.x = 0.2 + s1 * 0.08; H.rotation.y = 0;
+        A[0].rotation.x = B[0][0] + s2 * 0.04; A[1].rotation.x = B[1][0] + s2 * 0.04; break;
+      case 'look':
+        H.rotation.y = Math.sin(t * 0.5 + ph) * 0.45; H.rotation.x = Math.max(0, s1) * 0.12;
+        A[0].rotation.x = B[0][0] + s2 * 0.05; A[1].rotation.x = B[1][0] + s2 * 0.05; break;
+      case 'king':
+        H.rotation.y = Math.sin(t * 0.4 + ph) * 0.2; H.rotation.x = s1 * 0.07;
+        A[0].rotation.x = B[0][0] + s2 * 0.05; A[1].rotation.x = B[1][0] + s2 * 0.05; break;
+      case 'angel':
+        H.rotation.x = s1 * 0.06;
+        A[0].rotation.z = B[0][1] - Math.abs(Math.sin(t * 1.8)) * 0.12; A[1].rotation.z = B[1][1] + Math.abs(Math.sin(t * 1.8)) * 0.12; break;
+      case 'bosco': {
+        const waving = ((t + 2) % 10) < 3.2;
+        it.w += ((waving ? 1 : 0) - it.w) * Math.min(1, dt * 4);
+        H.rotation.y = Math.sin(t * 0.45) * 0.4; H.rotation.x = 0;
+        A[0].rotation.x = B[0][0] + s2 * 0.04;
+        A[1].rotation.z = B[1][1] + (2.35 - B[1][1]) * it.w + Math.sin(t * 7) * 0.28 * it.w;
+        A[1].rotation.x = B[1][0] * (1 - it.w);
+        break;
+      }
     }
   }
 
@@ -1327,9 +1346,10 @@ renderer.setAnimationLoop(() => {
       if (!ax || ax.length < 4) continue;
       const sx = ax[2], sy = ax[3];
       if (src.handedness === 'right') {
-        if (turnCooldown <= 0 && Math.abs(sx) > 0.7) { snapTurn(Math.sign(sx)); turnCooldown = 0.35; }
+        if (turnCooldown <= 0 && Math.abs(sx) > 0.7) { snapTurn(Math.sign(sx)); turnCooldown = 0.35; hintUntil = 0; }
       } else if (Math.hypot(sx, sy) > 0.15) { // left stick (or only stick): walk
         camera.getWorldDirection(_f); _f.y = 0; _f.normalize(); _r.set(-_f.z, 0, _f.x);
+        hintUntil = 0;
         const dv = _f.multiplyScalar(-sy).add(_r.multiplyScalar(sx)).multiplyScalar(1.8 * dt);
         camera.getWorldPosition(_cw); _np.copy(_cw).add(dv); clampXZ(_np);
         rig.position.x += _np.x - _cw.x; rig.position.z += _np.z - _cw.z;
