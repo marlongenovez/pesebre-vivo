@@ -56,6 +56,9 @@
   button.primary { background: var(--gold); color: #2a1a05; border-color: var(--gold); }
   button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
   .hold { font-size: 0.85rem; color: var(--gold); }
+  #joy { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 170px); width: 112px; height: 112px; border-radius: 50%; background: var(--glass); border: 1px solid rgba(242, 195, 91, 0.45); touch-action: none; backdrop-filter: blur(6px); }
+  #joy::before { content: "Caminar"; position: absolute; top: -20px; left: 0; right: 0; text-align: center; font-size: 0.72rem; color: var(--gold); letter-spacing: 0.04em; }
+  #knob { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: var(--gold); opacity: 0.85; pointer-events: none; }
   #loading { position: fixed; inset: 0; display: grid; place-items: center; background: var(--night); font-family: var(--display); font-size: 1.3rem; color: var(--gold); z-index: 5; }
 </style>
 
@@ -63,16 +66,18 @@
 <body>
 <div id="loading">Preparando el pesebre…</div>
 <canvas id="scene"></canvas>
+<div id="joy" hidden><div id="knob"></div></div>
 <div class="top">
   <h1>Pesebre Vivo</h1>
   <div class="count">Sorpresas descubiertas: <b id="found">0</b> de 8</div>
   <div class="chips" id="chips"></div>
 </div>
 <div class="bottom">
-  <div class="caption" id="caption">Arrastra para mirar alrededor. Toca la estrella, el Niño, los animales, los pastores, Don Bosco y el ángel.</div>
+  <div class="caption" id="caption">Arrastra para mirar y camina con el círculo (o W A S D). Toca la estrella, el Niño, los animales, a los pastores y al ángel.</div>
   <div class="hold" id="hold" hidden></div>
   <div class="row">
     <button id="music" type="button">Música: apagada</button>
+    <button id="restart" type="button">Reiniciar</button>
     <button id="vr" type="button" class="primary" hidden>Entrar en realidad virtual</button>
   </div>
 </div>
@@ -743,6 +748,7 @@ kingDefs.forEach((d, i) => {
   const p0 = kingPath.getPointAt(0);
   k.position.set(p0.x + i * 1.4, 0, p0.z - i * 1.0);
   k.lookAt(0, 0, 0);
+  k.userData.start = k.position.clone();
   scene.add(k);
   const torch = glow(0xffc070, 1.2, 0.8); torch.position.set(0.3, 1.6, 0.2); k.add(torch);
   makeTappable(k, 0.7, new THREE.Vector3(0, 1.0, 0), () => {
@@ -882,6 +888,71 @@ function discover(key) {
   if (found.has(key)) return;
   found.add(key); renderChips();
   if (found.size === goals.length) setTimeout(() => { finaleT = 0; finale.visible = true; sfx.fanfare(); captionEl.textContent = '¡Feliz Navidad! Descubriste las 8 sorpresas del pesebre.'; }, 1200);
+}
+
+const giftLids = [];
+function resetExperience() {
+  found.clear(); renderChips();
+  babyOn = false; babyRamp = 0; starOn = false;
+  kingsT = -1; finaleT = -1; finale.visible = false;
+  snow.material.opacity = 0;
+  bulbs.forEach(b => b.material.color.set(0x333333));
+  for (const l of giftLids) scene.remove(l);
+  giftLids.length = 0; gifts.length = 0;
+  kings.forEach(k => {
+    const g = k.userData.gift; scene.remove(g); k.add(g); g.position.set(0, 0.95, 0.5); g.rotation.set(0, 0, 0);
+    k.position.copy(k.userData.start); k.lookAt(0, 0, 0);
+  });
+  dropCarrot();
+  captionEl.textContent = 'El pesebre empieza de nuevo. ¡Descubre las 8 sorpresas otra vez!';
+}
+document.getElementById('restart').addEventListener('click', resetExperience);
+
+// ---------- Walking: bounds, joystick, keyboard ----------
+const BOUND = 13;
+function clampXZ(p) {
+  const r = Math.hypot(p.x, p.z);
+  if (r > BOUND) { p.x *= BOUND / r; p.z *= BOUND / r; }
+  const ax = 3.1, az = 2.1; // keep out of the stable
+  if (Math.abs(p.x) < ax && Math.abs(p.z) < az) {
+    if (ax - Math.abs(p.x) < az - Math.abs(p.z)) p.x = (p.x < 0 ? -1 : 1) * ax; else p.z = (p.z < 0 ? -1 : 1) * az;
+  }
+  return p;
+}
+const keys = {}, joy = { x: 0, y: 0 };
+addEventListener('keydown', e => { keys[e.code] = true; });
+addEventListener('keyup', e => { keys[e.code] = false; });
+{
+  const el = document.getElementById('joy'), knob = document.getElementById('knob');
+  if (matchMedia('(pointer: coarse)').matches || innerWidth < 700) el.hidden = false;
+  let active = null;
+  const upd = e => {
+    const r = el.getBoundingClientRect(), R = r.width / 2;
+    let dx = e.clientX - (r.left + R), dy = e.clientY - (r.top + R);
+    const d = Math.hypot(dx, dy), m = Math.min(d, R * 0.7);
+    if (d > 0) { dx *= m / d; dy *= m / d; }
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    joy.x = dx / (R * 0.7); joy.y = -dy / (R * 0.7);
+  };
+  el.addEventListener('pointerdown', e => { active = e.pointerId; el.setPointerCapture(e.pointerId); upd(e); audio(); });
+  el.addEventListener('pointermove', e => { if (e.pointerId === active) upd(e); });
+  const end = e => { if (e.pointerId !== active) return; active = null; joy.x = joy.y = 0; knob.style.transform = 'none'; };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+}
+const _f = new THREE.Vector3(), _r = new THREE.Vector3(), _np = new THREE.Vector3();
+function walk(dt) {
+  let mx = joy.x, mz = joy.y;
+  if (keys.KeyW || keys.ArrowUp) mz += 1; if (keys.KeyS || keys.ArrowDown) mz -= 1;
+  if (keys.KeyA || keys.ArrowLeft) mx -= 1; if (keys.KeyD || keys.ArrowRight) mx += 1;
+  if (!mx && !mz) return;
+  _f.subVectors(controls.target, camera.position); _f.y = 0;
+  if (_f.lengthSq() < 1e-6) return;
+  _f.normalize(); _r.set(-_f.z, 0, _f.x);
+  const len = Math.min(1, Math.hypot(mx, mz));
+  const d = _f.multiplyScalar(mz).add(_r.multiplyScalar(mx)).normalize().multiplyScalar(len * 3 * dt);
+  _np.copy(camera.position).add(d); clampXZ(_np);
+  const dx = _np.x - camera.position.x, dz = _np.z - camera.position.z;
+  camera.position.x += dx; camera.position.z += dz; controls.target.x += dx; controls.target.z += dz;
 }
 
 // ---------- Sound (all synthesized, no files) ----------
@@ -1046,8 +1117,9 @@ function onXRSelect(st) {
 const _cw = new THREE.Vector3();
 function teleport(p) {
   camera.getWorldPosition(_cw);
-  rig.position.x += p.x - _cw.x;
-  rig.position.z += p.z - _cw.z;
+  const q = clampXZ(new THREE.Vector3(p.x, 0, p.z));
+  rig.position.x += q.x - _cw.x;
+  rig.position.z += q.z - _cw.z;
   sfx.pop();
 }
 let turnCooldown = 0;
@@ -1092,6 +1164,42 @@ if (navigator.xr && navigator.xr.isSessionSupported) {
   navigator.xr.isSessionSupported('immersive-vr').then(ok => { vrBtn.hidden = !ok; }).catch(() => {});
 }
 let savedCam = null;
+function btnTexture(label, color) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d');
+  g.fillStyle = color; g.beginPath(); g.roundRect(4, 4, 248, 88, 40); g.fill();
+  g.fillStyle = '#1b1204'; g.font = '700 44px "Nunito Sans", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(label, 128, 50);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const vrUI = new THREE.Group(), vrHits = [];
+function vrButton(label, color, x, onTap) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.0975), new THREE.MeshBasicMaterial({ map: btnTexture(label, color), transparent: true, depthTest: false }));
+  m.renderOrder = 12; m.position.set(x, -0.5, -0.85); m.rotation.x = -0.55; vrUI.add(m);
+  const hit = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), HIT); hit.position.copy(m.position);
+  hit.userData.tap = onTap; hit.userData.name = 'vr-' + label; vrUI.add(hit); vrHits.push(hit);
+}
+let hintUntil = 0;
+const hintSprite = (() => {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 560; const g = c.getContext('2d');
+  g.fillStyle = 'rgba(12,18,40,0.92)'; g.beginPath(); g.roundRect(8, 8, 1008, 544, 40); g.fill();
+  g.strokeStyle = '#f2c35b'; g.lineWidth = 6; g.stroke();
+  g.textAlign = 'center'; g.fillStyle = '#f2c35b'; g.font = '56px Marcellus, Georgia, serif'; g.fillText('Cómo moverte', 512, 90);
+  g.fillStyle = '#f6ecd6'; g.font = '600 38px "Nunito Sans", system-ui, sans-serif';
+  ['Joystick izquierdo: caminar (adelante, atrás, a los lados)', 'Joystick derecho: girar', 'Apunta al suelo y aprieta el gatillo: saltar ahí',
+   'Con las manos: apunta al suelo y pellizca', 'Mira hacia abajo: botones Reiniciar, Ayuda y Salir'].forEach((l, i) => g.fillText(l, 512, 190 + i * 70));
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false }));
+  s.renderOrder = 13; s.scale.set(1.5, 0.82, 1); s.position.set(0, 0.05, -1.5); s.visible = false; vrUI.add(s); return s;
+})();
+vrButton('Reiniciar', '#f6ecd6', -0.3, () => resetExperience());
+vrButton('Ayuda', '#bcd0ff', 0, () => { hintUntil = performance.now() + 15000; });
+vrButton('Salir', '#f2c35b', 0.3, () => { const s = renderer.xr.getSession(); if (s) s.end(); });
+renderer.xr.addEventListener('sessionstart', () => {
+  camera.add(vrUI); interactables.push(...vrHits); hintUntil = performance.now() + 20000;
+  captionEl.textContent = 'Realidad virtual activa. Para terminar, mira hacia abajo y toca Salir.';
+});
+renderer.xr.addEventListener('sessionend', () => {
+  camera.remove(vrUI); for (const h of vrHits) { const i = interactables.indexOf(h); if (i >= 0) interactables.splice(i, 1); }
+});
 vrBtn.addEventListener('click', async () => {
   try {
     audio();
@@ -1116,7 +1224,7 @@ vrBtn.addEventListener('click', async () => {
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
-  if (!renderer.xr.isPresenting) controls.update();
+  if (!renderer.xr.isPresenting) { walk(dt); controls.update(); }
 
   star.userData.mesh.rotation.y = t * 0.6;
   star.scale.setScalar(1 + Math.sin(t * 2.2) * 0.04 + (starOn ? 0.25 : 0));
@@ -1176,7 +1284,7 @@ renderer.setAnimationLoop(() => {
       kings.forEach((k, i) => {
         const g = k.userData.gift;
         k.remove(g); g.position.set(-0.55 + i * 0.32, 0.17, 0.75); g.rotation.y = i * 0.4; scene.add(g); gifts.push(g);
-        const lid = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.03, 0.22), M(0xf2c35b)); lid.position.set(g.position.x, 0.27, 0.75); lid.rotation.y = g.rotation.y; scene.add(lid);
+        const lid = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.03, 0.22), M(0xf2c35b)); lid.position.set(g.position.x, 0.27, 0.75); lid.rotation.y = g.rotation.y; scene.add(lid); giftLids.push(lid);
       });
       say(kings[0], 'Hemos venido a adorar al Niño. Traemos oro, incienso y mirra.', 2.5, 6);
       sfx.bells(); discover('reyes');
@@ -1195,6 +1303,7 @@ renderer.setAnimationLoop(() => {
     finale.children[0].material.opacity = Math.min(1, finaleT * 0.5);
   }
 
+  if (finaleT > 45) resetExperience(); // the experience loops until the visitor presses Salir
   // bubbles
   const now = performance.now();
   for (let i = bubbles.length - 1; i >= 0; i--) {
@@ -1213,10 +1322,20 @@ renderer.setAnimationLoop(() => {
     for (const st of xrPointers) checkFingerTouch(st, now);
     const session = renderer.xr.getSession();
     turnCooldown -= dt;
-    if (session && turnCooldown <= 0) for (const src of session.inputSources) {
+    if (session) for (const src of session.inputSources) {
       const ax = src.gamepad && src.gamepad.axes;
-      if (ax && ax.length >= 4 && Math.abs(ax[2]) > 0.7) { snapTurn(Math.sign(ax[2])); turnCooldown = 0.35; break; }
+      if (!ax || ax.length < 4) continue;
+      const sx = ax[2], sy = ax[3];
+      if (src.handedness === 'right') {
+        if (turnCooldown <= 0 && Math.abs(sx) > 0.7) { snapTurn(Math.sign(sx)); turnCooldown = 0.35; }
+      } else if (Math.hypot(sx, sy) > 0.15) { // left stick (or only stick): walk
+        camera.getWorldDirection(_f); _f.y = 0; _f.normalize(); _r.set(-_f.z, 0, _f.x);
+        const dv = _f.multiplyScalar(-sy).add(_r.multiplyScalar(sx)).multiplyScalar(1.8 * dt);
+        camera.getWorldPosition(_cw); _np.copy(_cw).add(dv); clampXZ(_np);
+        rig.position.x += _np.x - _cw.x; rig.position.z += _np.z - _cw.z;
+      }
     }
+    hintSprite.visible = now < hintUntil;
   }
 
   renderer.render(scene, camera);
