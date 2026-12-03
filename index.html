@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Pesebre Vivo</title>
+<title>Pesebre Vivo Vietnam</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Nunito+Sans:wght@400;700&display=swap">
@@ -68,12 +68,12 @@
 <canvas id="scene"></canvas>
 <div id="joy" hidden><div id="knob"></div></div>
 <div class="top">
-  <h1>Pesebre Vivo</h1>
+  <h1>Pesebre Vivo · Vietnam</h1>
   <div class="count">Sorpresas descubiertas: <b id="found">0</b> de 8</div>
   <div class="chips" id="chips"></div>
 </div>
 <div class="bottom">
-  <div class="caption" id="caption">Arrastra para mirar y camina con el círculo (o W A S D). Toca la estrella, el Niño, los animales, a los pastores y al ángel.</div>
+  <div class="caption" id="caption">Arrastra para mirar y camina con el círculo (o W A S D). Toca el farol-estrella, al Niño, a los búfalos, patos, campesinos, a Don Bosco y al ángel.</div>
   <div class="hold" id="hold" hidden></div>
   <div class="row">
     <button id="music" type="button">Música: apagada</button>
@@ -256,21 +256,21 @@ function say(anchor, text, height = 2.3, secs = 5) {
   const p = ground.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i), d = Math.hypot(x, z);
-    let y = Math.sin(x * 0.21) * Math.cos(z * 0.17) * 0.25 + (Math.random() - 0.5) * 0.08;
+    let y = Math.sin(x * 0.21) * Math.cos(z * 0.17) * 0.05 + (Math.random() - 0.5) * 0.02;
     if (d > 18) y += Math.pow((d - 18) / 10, 2) * 0.9;
     if (d < 9) y *= d / 9 * 0.5;
     p.setY(i, y);
   }
   ground.computeVertexNormals();
-  const groundMesh = add(scene, ground, M(0x5d4d36));
+  const groundMesh = add(scene, ground, M(0x47703a));
   groundMesh.name = 'ground';
   window.__ground = groundMesh;
 
-  // Andes on the horizon (a nod to Ecuador), with snowy caps
-  const peaks = [[30, -70, 20, 26], [-35, -80, 18, 20], [70, -40, 14, 16], [-75, -30, 16, 15], [5, -95, 24, 30]];
+  // Limestone karst peaks on the horizon (Hạ Long / Ninh Bình), wrapped in night mist
+  const peaks = [[30, -70, 12, 34], [-35, -80, 10, 28], [70, -40, 9, 24], [-75, -30, 10, 22], [5, -95, 14, 40], [-10, -62, 8, 20], [48, -88, 9, 30], [-58, -62, 9, 26]];
   for (const [x, z, r, h] of peaks) {
-    add(scene, new THREE.ConeGeometry(r, h, 9), M(0x2a3350), x, h / 2 - 1, z);
-    add(scene, new THREE.ConeGeometry(r * 0.3, h * 0.3, 9), M(0xdfe6f5), x, h - 1 - h * 0.15 + 0.05, z);
+    add(scene, new THREE.CylinderGeometry(r * 0.55, r, h, 7), M(0x2c4038), x, h / 2 - 1, z);
+    add(scene, new THREE.ConeGeometry(r * 0.58, h * 0.25, 7), M(0x35503f), x, h - 1 + h * 0.12, z);
   }
   // Palms
   function palm(x, z, s = 1) {
@@ -282,40 +282,129 @@ function say(anchor, text, height = 2.3, secs = 5) {
       leaf.translateY(1.1);
     }
   }
-  palm(-7.5, -3.5, 1); palm(8.5, -5, 1.15); palm(-11, -9, 0.9); palm(12, 1, 0.8);
+  palm(-11.5, -6.5, 1); palm(10.5, -6.5, 1.15); palm(-13.5, -11, 0.9); palm(13.5, 2, 0.8); palm(12.5, 8, 0.9);
   // Rocks
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 10; i++) {
     const a = Math.random() * Math.PI * 2, d = 7 + Math.random() * 14;
     const r = add(scene, new THREE.DodecahedronGeometry(0.2 + Math.random() * 0.5, 0), M(0x4a4038), Math.cos(a) * d, 0.1, Math.sin(a) * d);
     r.rotation.set(Math.random(), Math.random(), Math.random());
   }
 }
 
-// ---------- The stable ----------
+// ---------- The bamboo house (nhà tre) ----------
 const stable = new THREE.Group();
 scene.add(stable);
+const skyLanterns = [];
+function lantern(parent, x, y, z, color, size = 0.22, glowSize = 1.3) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(size, size * 1.25, size), new THREE.MeshBasicMaterial({ color }));
+  m.position.set(x, y, z); parent.add(m);
+  add(parent, new THREE.BoxGeometry(size * 0.5, size * 0.12, size * 0.5), M(0xe9b949), x, y + size * 0.7, z);
+  add(parent, new THREE.BoxGeometry(size * 0.08, size * 0.5, size * 0.08), M(0xb23a2a), x, y - size * 0.9, z);
+  const g = glow(color, glowSize, 0.55); g.position.set(x, y, z); parent.add(g);
+  return m;
+}
 {
-  const wood = M(0x6b4528), darkWood = M(0x4a2f1c), thatch = M(0xa67d3d), hay = M(0xc79b45);
-  add(stable, new THREE.BoxGeometry(5.6, 0.08, 3.4), hay, 0, 0.04, 0);
-  for (const x of [-2.6, 2.6]) for (const z of [-1.6, 1.6]) add(stable, new THREE.CylinderGeometry(0.1, 0.12, 3.05, 6), wood, x, 1.52, z);
-  add(stable, new THREE.BoxGeometry(5.5, 0.16, 0.16), darkWood, 0, 3.0, 1.6);
-  add(stable, new THREE.BoxGeometry(5.5, 0.16, 0.16), darkWood, 0, 3.0, -1.6);
-  add(stable, new THREE.BoxGeometry(0.14, 0.14, 3.4), darkWood, 0, 3.8, 0);
-  const front = add(stable, new THREE.BoxGeometry(6.3, 0.16, 2.2), thatch, 0, 3.4, 0.9); front.rotation.x = 0.418;
-  const back = add(stable, new THREE.BoxGeometry(6.3, 0.16, 2.2), thatch, 0, 3.4, -0.9); back.rotation.x = -0.418;
-  for (let i = 0; i < 7; i++) add(stable, new THREE.BoxGeometry(0.72, 2.9, 0.12), i % 2 ? wood : darkWood, -2.2 + i * 0.73, 1.45, -1.62);
-  add(stable, new THREE.BoxGeometry(0.12, 1.4, 3.1), wood, -2.62, 0.7, 0);
-  add(stable, new THREE.BoxGeometry(0.12, 1.0, 1.6), wood, 2.62, 0.5, -0.75);
-  // hay bales
-  add(stable, new THREE.BoxGeometry(0.9, 0.45, 0.55), hay, 2.0, 0.3, -1.1);
-  add(stable, new THREE.BoxGeometry(0.9, 0.45, 0.55), hay, 2.0, 0.75, -1.1).rotation.y = 0.2;
-  add(stable, new THREE.BoxGeometry(0.9, 0.45, 0.55), hay, -2.1, 0.3, 1.1).rotation.y = 0.5;
-  // lantern
-  add(stable, new THREE.CylinderGeometry(0.01, 0.01, 0.55, 4), darkWood, 1.9, 2.72, 1.3);
-  add(stable, new THREE.BoxGeometry(0.18, 0.26, 0.18), M(0xffd27a, { emissive: 0xffa040, emissiveIntensity: 1.2 }), 1.9, 2.32, 1.3);
-  const lg = glow(0xffb764, 1.6, 0.8); lg.position.set(1.9, 2.32, 1.3); stable.add(lg);
-  // fence
-  for (let i = 0; i < 6; i++) add(stable, new THREE.CylinderGeometry(0.05, 0.05, 0.9, 5), wood, 3.2 + i * 0.55, 0.45, 1.8 + i * 0.25);
+  const bamboo = M(0xcdb765), darkBamboo = M(0xa38a3e), thatch = M(0x6d5a2c), floor = M(0x9b7a45), sack = M(0xcdbb8c);
+  add(stable, new THREE.BoxGeometry(5.6, 0.08, 3.4), floor, 0, 0.04, 0);
+  for (const x of [-2.6, 2.6]) for (const z of [-1.6, 1.6]) add(stable, new THREE.CylinderGeometry(0.1, 0.12, 3.05, 6), bamboo, x, 1.52, z);
+  add(stable, new THREE.BoxGeometry(5.5, 0.14, 0.14), darkBamboo, 0, 3.0, 1.6);
+  add(stable, new THREE.BoxGeometry(5.5, 0.14, 0.14), darkBamboo, 0, 3.0, -1.6);
+  add(stable, new THREE.BoxGeometry(0.14, 0.14, 3.4), darkBamboo, 0, 3.8, 0);
+  const front = add(stable, new THREE.BoxGeometry(6.5, 0.2, 2.2), thatch, 0, 3.4, 0.9); front.rotation.x = 0.418;
+  const back = add(stable, new THREE.BoxGeometry(6.5, 0.2, 2.2), thatch, 0, 3.4, -0.9); back.rotation.x = -0.418;
+  for (let i = 0; i < 4; i++) { // thatch layers
+    add(stable, new THREE.BoxGeometry(6.55, 0.06, 0.12), M(0x7f6a36), 0, 3.0 + i * 0.22 + 0.05, 1.7 - i * 0.45).rotation.x = 0.418;
+  }
+  // woven bamboo back wall
+  for (let i = 0; i < 14; i++) add(stable, new THREE.BoxGeometry(0.36, 2.9, 0.1), i % 2 ? bamboo : darkBamboo, -2.37 + i * 0.365, 1.45, -1.62);
+  for (let y = 0.4; y < 2.9; y += 0.6) add(stable, new THREE.BoxGeometry(5.3, 0.06, 0.12), darkBamboo, 0, y, -1.56);
+  add(stable, new THREE.BoxGeometry(0.1, 1.4, 3.1), bamboo, -2.62, 0.7, 0);
+  add(stable, new THREE.BoxGeometry(0.1, 1.0, 1.6), bamboo, 2.62, 0.5, -0.75);
+  // rice sacks and sheaves
+  add(stable, new THREE.BoxGeometry(0.7, 0.5, 0.45), sack, 2.0, 0.3, -1.1);
+  add(stable, new THREE.BoxGeometry(0.7, 0.5, 0.45), sack, 2.0, 0.78, -1.1).rotation.y = 0.2;
+  add(stable, new THREE.BoxGeometry(0.7, 0.5, 0.45), sack, -2.1, 0.3, 1.1).rotation.y = 0.5;
+  add(stable, new THREE.BoxGeometry(0.72, 0.06, 0.47), M(0xb23a2a), 2.0, 0.56, -1.1);
+  // Hội An lanterns along the front beam
+  [[-2.3, 0xd42b2b], [-1.5, 0xf2b630], [-0.7, 0xe0481f], [0.7, 0xf2b630], [1.5, 0xd42b2b], [2.3, 0xe0481f]].forEach(([x, c], i) => lantern(stable, x, 2.62 - (i % 2) * 0.12, 1.65, c, 0.24, 1.2));
+  lantern(stable, 0, 3.15, 0.2, 0xd42b2b, 0.3, 1.6);
+  // main warm lantern near the Child (light source)
+  add(stable, new THREE.CylinderGeometry(0.01, 0.01, 0.55, 4), darkBamboo, 1.9, 2.72, 1.3);
+  add(stable, new THREE.BoxGeometry(0.2, 0.28, 0.2), M(0xff9a3a, { emissive: 0xff5a10, emissiveIntensity: 1.3 }), 1.9, 2.32, 1.3);
+  const lg = glow(0xff9a50, 1.8, 0.8); lg.position.set(1.9, 2.32, 1.3); stable.add(lg);
+  // bamboo fence
+  for (let i = 0; i < 6; i++) add(stable, new THREE.CylinderGeometry(0.05, 0.05, 0.9, 5), bamboo, 3.2 + i * 0.55, 0.45, 1.8 + i * 0.25);
+  add(stable, new THREE.BoxGeometry(3.0, 0.06, 0.06), darkBamboo, 4.7, 0.7, 2.45).rotation.y = -0.43;
+}
+// Rice paddies (ruộng lúa): water, mud banks and thousands of instanced seedlings in one draw call
+{
+  const fields = [[-20, -9.5, -16, -6.5], [9, 21, -16, -5], [-8, 8, -18, -9], [-21, -11, 5, 15], [11, 21, 6, 16], [-30, -20, -8, 4], [21, 31, -4, 8]];
+  const seedling = new THREE.BoxGeometry(0.09, 0.42, 0.09);
+  let total = 0; for (const [x0, x1, z0, z1] of fields) total += Math.floor((x1 - x0) / 0.55) * Math.floor((z1 - z0) / 0.55);
+  const rice = new THREE.InstancedMesh(seedling, new THREE.MeshLambertMaterial({ color: 0xffffff }), total);
+  const dm = new THREE.Object3D(), cc = new THREE.Color(); let n = 0;
+  for (const [x0, x1, z0, z1] of fields) {
+    const w = x1 - x0, d = z1 - z0;
+    const water = add(scene, new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x3a6b64, emissive: 0x0b1c24 }), (x0 + x1) / 2, 0.1, (z0 + z1) / 2);
+    for (const [bw, bd, bx, bz] of [[w + 0.5, 0.3, 0, -d / 2], [w + 0.5, 0.3, 0, d / 2], [0.3, d, -w / 2, 0], [0.3, d, w / 2, 0]])
+      add(scene, new THREE.BoxGeometry(bw, 0.2, bd), M(0x5a4a30), (x0 + x1) / 2 + bx, 0.12, (z0 + z1) / 2 + bz);
+    for (let x = x0 + 0.3; x < x1 - 0.3; x += 0.55) for (let z = z0 + 0.3; z < z1 - 0.3; z += 0.55) {
+      if (n >= total) break;
+      dm.position.set(x + (Math.random() - 0.5) * 0.12, 0.3, z + (Math.random() - 0.5) * 0.12);
+      dm.rotation.set((Math.random() - 0.5) * 0.2, Math.random() * 3, (Math.random() - 0.5) * 0.2);
+      dm.scale.set(1, 0.8 + Math.random() * 0.5, 1); dm.updateMatrix(); rice.setMatrixAt(n, dm.matrix);
+      cc.setHSL(0.24 + Math.random() * 0.05, 0.55, 0.3 + Math.random() * 0.12); rice.setColorAt(n, cc); n++;
+    }
+  }
+  rice.count = n; scene.add(rice);
+}
+// Lotus ponds (ao sen)
+function pond(x, z, r) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+  add(g, new THREE.CylinderGeometry(r, r, 0.08, 20), new THREE.MeshLambertMaterial({ color: 0x2b5e6a, emissive: 0x0c2230 }), 0, 0.08, 0);
+  add(g, new THREE.TorusGeometry(r, 0.12, 5, 24).rotateX(Math.PI / 2), M(0x5a4a30), 0, 0.1, 0);
+  for (let i = 0; i < 12; i++) {
+    const a = Math.random() * 6.28, d = Math.random() * (r - 0.4);
+    add(g, new THREE.CylinderGeometry(0.28, 0.28, 0.02, 8), M(0x3f8a4a), Math.cos(a) * d, 0.14, Math.sin(a) * d);
+  }
+  for (let i = 0; i < 7; i++) {
+    const a = Math.random() * 6.28, d = 0.3 + Math.random() * (r - 0.8), f = new THREE.Group();
+    f.position.set(Math.cos(a) * d, 0.16, Math.sin(a) * d); g.add(f);
+    for (let k = 0; k < 6; k++) { const pe = add(f, new THREE.ConeGeometry(0.1, 0.34, 4), M(k % 2 ? 0xf49ac1 : 0xf8b7d3), 0, 0.17, 0); pe.rotation.set(0.5, k * 1.05, 0, 'YXZ'); pe.translateY(0.05); }
+    add(f, new THREE.SphereGeometry(0.07, 5, 4), M(0xf2c35b), 0, 0.2, 0);
+  }
+  return g;
+}
+pond(-8.8, -2.2, 2.0); pond(8.2, -4.8, 1.6);
+// Bamboo stands (bụi tre)
+function bambooStand(x, z, s = 1) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s); scene.add(g);
+  for (let i = 0; i < 9; i++) {
+    const hh = 4 + Math.random() * 3, px = (Math.random() - 0.5) * 1.4, pz = (Math.random() - 0.5) * 1.4;
+    const st = add(g, new THREE.CylinderGeometry(0.04, 0.06, hh, 5), M(i % 2 ? 0x7fa84a : 0x6f9a3e), px, hh / 2, pz);
+    st.rotation.set((Math.random() - 0.5) * 0.12, 0, (Math.random() - 0.5) * 0.12);
+    for (let k = 1; k < 5; k++) add(g, new THREE.CylinderGeometry(0.07, 0.07, 0.04, 5), M(0x557a2e), px, hh * k / 5, pz);
+    for (let k = 0; k < 3; k++) { const lf = add(g, new THREE.ConeGeometry(0.12, 1.0, 3), M(0x4f8a3c), px, hh - 0.2, pz); lf.rotation.set(1.1, k * 2.1 + i, 0, 'YXZ'); lf.translateY(0.5); }
+  }
+}
+bambooStand(-10.5, 1.2, 1.1); bambooStand(10.5, 1.4, 1.0); bambooStand(-4.8, -9, 1.2); bambooStand(5.5, -9.5, 1.1); bambooStand(12.5, -1, 0.9); bambooStand(-13, 7, 1.0);
+// Hội An lantern poles around the scene
+{
+  const cols = [0xd42b2b, 0xf2b630, 0xe0481f, 0xff7a9a, 0x4aa86a];
+  [[-9.5, 6.5], [9.5, 6.8], [-3.5, -5.5], [3.5, -5.5], [11, 3], [-11, -4], [-5.5, 8.2], [6, 9]].forEach(([x, z], i) => {
+    const pole = new THREE.Group(); pole.position.set(x, 0, z); scene.add(pole);
+    add(pole, new THREE.CylinderGeometry(0.05, 0.07, 3.4, 5), M(0xa38a3e), 0, 1.7, 0);
+    add(pole, new THREE.BoxGeometry(1.1, 0.05, 0.05), M(0xa38a3e), 0, 3.3, 0);
+    [-0.5, 0, 0.5].forEach((dx, k) => lantern(pole, dx, 3.05 - (k % 2) * 0.1, 0, cols[(i + k) % cols.length], 0.22, 1.2));
+  });
+}
+// Floating sky lanterns (đèn trời) drifting upward
+for (let i = 0; i < 14; i++) {
+  const a = Math.random() * 6.28, d = 6 + Math.random() * 12, y = 3 + Math.random() * 12;
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.34, 0.28), new THREE.MeshBasicMaterial({ color: 0xffa84a }));
+  m.position.set(Math.cos(a) * d, y, Math.sin(a) * d - 4); scene.add(m);
+  const gl = glow(0xff9a40, 1.6, 0.6); m.add(gl);
+  m.userData = { sp: 0.2 + Math.random() * 0.25, ph: Math.random() * 6 }; skyLanterns.push(m);
 }
 
 // ---------- Characters: blocky voxel figures with pixel-art textures ----------
@@ -402,9 +491,16 @@ function person(o) {
   const robeFront = clothMat('rf', robe, { seam: true, trim: cape || robe });
   const robeSide = clothMat('rs', robe, { trim: cape || robe });
   const skirtMats = [robeSide, robeSide, plain(robe), plain(robe), robeFront, robeSide];
-  vbox(g, 9 * u, skirtH, 6 * u, skirtMats, 0, skirtH / 2, 0);
-  if (!kneel) vbox(g, 10 * u, 3 * u, 7 * u, skirtMats, 0, 1.5 * u, 0);
-  else vbox(g, 9 * u, 3 * u, 9 * u, skirtMats, 0, 1.5 * u, 1.5 * u); // folded knees
+  if (o.legs != null && !kneel) { // rolled-up trousers (quần) and bare calves
+    for (const sx of [-1, 1]) {
+      vbox(g, 3.8 * u, 9 * u, 4.6 * u, plain(o.legs, 0.14), sx * 2.3 * u, 8.5 * u, 0);
+      vbox(g, 3 * u, 4 * u, 3.4 * u, plain(skin, 0.08), sx * 2.3 * u, 2 * u, 0);
+    }
+  } else {
+    vbox(g, 9 * u, skirtH, 6 * u, skirtMats, 0, skirtH / 2, 0);
+    if (!kneel) vbox(g, 10 * u, 3 * u, 7 * u, skirtMats, 0, 1.5 * u, 0);
+    else vbox(g, 9 * u, 3 * u, 9 * u, skirtMats, 0, 1.5 * u, 1.5 * u); // folded knees
+  }
   // torso
   const torsoFront = clothMat('tf', robe, { belt, buttons, collar, vneck: collar == null && !buttons ? skin : null });
   const torsoSide = clothMat('ts', robe, { belt });
@@ -430,6 +526,10 @@ function person(o) {
     vbox(a, 3.2 * u, 9 * u, 3.2 * u, plain(sleeve, 0.12), 0, -4 * u, 0);
     vbox(a, 3.6 * u, 2 * u, 3.6 * u, plain(sleeve, 0.2), 0, -8.5 * u, 0);
     vbox(a, 2.6 * u, 2.6 * u, 2.6 * u, plain(skin, 0.08), 0, -10.6 * u, 0);
+    if (o.tool === 'hammer' && s === 1) {
+      vbox(a, 1 * u, 6 * u, 1 * u, plain(0x6b4528, 0.2), 0, -12 * u, 1.5 * u);
+      vbox(a, 3.5 * u, 2.2 * u, 2.2 * u, plain(0x7a7a82, 0.2), 0, -15 * u, 1.5 * u);
+    }
     if (pose === 'pray') { a.rotation.x = -1.05; a.rotation.z = -s * 0.32; }
     else if (pose === 'hold') { a.rotation.x = s > 0 ? -0.45 : -0.15; }
     else if (pose === 'gift') { a.rotation.x = -1.15; a.rotation.z = -s * 0.18; }
@@ -458,6 +558,21 @@ function person(o) {
     for (const [w, d, x, z] of [[9 * u, 1 * u, 0, 4 * u], [9 * u, 1 * u, 0, -4 * u], [1 * u, 9 * u, 4 * u, 0], [1 * u, 9 * u, -4 * u, 0]]) vbox(hd, w, 2 * u, d, gm, x, 4.8 * u, z);
     for (const [x, z] of [[-4, -4], [4, -4], [-4, 4], [4, 4], [0, 4], [0, -4], [4, 0], [-4, 0]]) vbox(hd, 1 * u, 1.6 * u, 1 * u, gm, x * u, 6.4 * u, z * u);
     vbox(hd, 1.2 * u, 1.2 * u, 0.6 * u, new THREE.MeshBasicMaterial({ color: 0xd2283a }), 0, 4.8 * u, 4.6 * u);
+  } else if (head === 'nonla') { // conical straw hat
+    const nm = plain(o.hatC || 0xe6d08a, 0.22);
+    [14, 11.5, 9, 6.5, 4, 1.8].forEach((w, i) => vbox(hd, w * u, 1 * u, w * u, nm, 0, (4.3 + i) * u, 0));
+    for (const sx of [-1, 1]) vbox(hd, 0.5 * u, 5 * u, 0.5 * u, new THREE.MeshBasicMaterial({ color: 0xb0302a }), sx * 4.2 * u, -2 * u, 0.5 * u);
+  } else if (head === 'khan') { // khăn đóng turban
+    const km = plain(0x16161a, 0.12);
+    vbox(hd, 9 * u, 3.5 * u, 9 * u, km, 0, 5 * u, 0);
+    vbox(hd, 8 * u, 1.6 * u, 8 * u, km, 0, 7.5 * u, 0);
+    vbox(hd, 9.2 * u, 0.7 * u, 9.2 * u, plain(0xe9b949, 0.1), 0, 4 * u, 0);
+  } else if (head === 'mao') { // royal cap with wings (mũ cánh chuồn)
+    const km = plain(0x15151a, 0.1), gm = new THREE.MeshLambertMaterial({ color: 0xe9b949, emissive: 0x4a3000 });
+    vbox(hd, 8.8 * u, 3 * u, 8.8 * u, km, 0, 5 * u, 0);
+    vbox(hd, 7.4 * u, 2 * u, 7.4 * u, km, 0, 7.3 * u, -0.5 * u);
+    vbox(hd, 9 * u, 0.9 * u, 9 * u, gm, 0, 3.8 * u, 0);
+    for (const sx of [-1, 1]) { vbox(hd, 6 * u, 1.2 * u, 1.4 * u, gm, sx * 7.5 * u, 6.2 * u, -2.5 * u); vbox(hd, 1.4 * u, 1.4 * u, 1.4 * u, gm, sx * 10.2 * u, 6.2 * u, -2.5 * u); }
   } else if (head === 'turban') {
     const tm = clothMat('turb', 0xf3efe4, { stripes: [0xd9cfb8] });
     vbox(hd, 9.6 * u, 4 * u, 9.6 * u, tm, 0, 5 * u, 0);
@@ -488,77 +603,65 @@ function hide(key, base, spot) {
     if (spot != null) for (let i = 0; i < 3; i++) { const cx = 2 + Math.floor(rnd() * 11), cy = 2 + Math.floor(rnd() * 11); for (let y = cy; y < cy + 3; y++) for (let x = cx; x < cx + 3 + (i % 2); x++) p(x, y, spot, 0.95); }
   });
 }
-// Ox and donkey (front is +z)
+// Water buffalo (trâu) and calf (front is +z)
 function animal(kind) {
   const g = new THREE.Group(), u = 1 / 16;
-  const isOx = kind === 'ox';
-  const base = isOx ? 0x7b5132 : 0x8a8580, light = isOx ? 0xd8c2a0 : 0xdad4ca;
-  const bw = (isOx ? 12 : 9) * u, bh = (isOx ? 11 : 9) * u, bl = (isOx ? 22 : 17) * u, legH = 11 * u;
-  const hm = hide(kind, base, isOx ? 0xe8dcc6 : null);
-  const belly = pixMat('belly' + kind, 16, 16, p => { noisy(p, 16, 16, base, 0.16); for (let y = 11; y < 16; y++) for (let x = 0; x < 16; x++) p(x, y, light, 0.95); });
+  const calf = kind === 'calf', k = calf ? 0.72 : 1;
+  const base = calf ? 0x5d5a58 : 0x4b4a50, light = 0x8f8c88, hornC = 0xe8e2d0;
+  const bw = 13 * u * k, bh = 12 * u * k, bl = 23 * u * k, legH = 10 * u * k;
+  const hm = hide(kind, base, null);
+  const belly = pixMat('belly' + kind, 16, 16, p => { noisy(p, 16, 16, base, 0.16); for (let y = 12; y < 16; y++) for (let x = 0; x < 16; x++) p(x, y, light, 0.9 + rnd() * 0.15); });
   vbox(g, bw, bh, bl, [belly, belly, hm, plain(light), hm, hm], 0, legH + bh / 2, 0);
-  const lw = (isOx ? 4 : 3) * u;
-  const legM = pixMat('leg' + kind, 8, 16, p => { noisy(p, 8, 16, base, 0.14); for (let y = 13; y < 16; y++) for (let x = 0; x < 8; x++) p(x, y, 0x2b2320); });
-  for (const x of [-1, 1]) for (const z of [-1, 1]) vbox(g, lw, legH, lw, legM, x * (bw / 2 - lw / 2 - u), legH / 2, z * (bl / 2 - lw / 2 - u));
-  const neck = new THREE.Group(); neck.position.set(0, legH + bh - 2 * u, bl / 2 - 2 * u); g.add(neck);
-  if (isOx) {
-    vbox(neck, 9 * u, 8 * u, 7 * u, [hm, hm, hm, plain(base), animalFace('ox', base, null), hm], 0, -1 * u, 4.5 * u);
-    vbox(neck, 8 * u, 4 * u, 3 * u, [plain(light), plain(light), plain(light), plain(light), animalFace('oxm', light, light, false), plain(light)], 0, -4 * u, 9 * u);
-    const horn = plain(0xeae2cf, 0.1);
-    for (const s of [-1, 1]) { vbox(neck, 3.5 * u, 1.5 * u, 1.5 * u, horn, s * 6 * u, 2.5 * u, 4 * u); vbox(neck, 1.5 * u, 2.5 * u, 1.5 * u, horn, s * 7.2 * u, 4.2 * u, 4 * u); vbox(neck, 2.5 * u, 1.5 * u, 1 * u, plain(base), s * 5.5 * u, 0.5 * u, 2 * u); }
-    const m = new THREE.Object3D(); m.position.set(0, -4 * u, 10.5 * u); neck.add(m); g.userData.mouth = m;
-  } else {
-    const nk = new THREE.Group(); nk.rotation.x = 0.5; neck.add(nk);
-    vbox(nk, 5 * u, 10 * u, 5 * u, hm, 0, 4 * u, 0);
-    vbox(nk, 1.6 * u, 10 * u, 6 * u, plain(0x3a3330, 0.2), 0, 4.5 * u, -1.2 * u); // mane
-    const head = new THREE.Group(); head.position.set(0, 9 * u, 1 * u); head.rotation.x = 1.35; nk.add(head);
-    const dsf = pixMat('dside', 16, 16, p => { noisy(p, 16, 16, base, 0.12); p(10, 4, 0xffffff); p(11, 4, 0x1a1210); p(11, 5, 0x1a1210); p(10, 5, 0x1a1210); for (let y = 0; y < 16; y++) for (let x = 0; x < 4; x++) p(x, y, light, 0.95); });
-    vbox(head, 6 * u, 10 * u, 6 * u, [dsf, dsf, hm, plain(light), animalFace('dk', base, null, false), hm], 0, 4 * u, 0);
-    const L = plain(light);
-    vbox(head, 5.6 * u, 4 * u, 6.4 * u, [L, L, animalFace('dkm', light, light, false), L, L, L], 0, 9 * u, 0);
-    for (const s of [-1, 1]) { const e = vbox(head, 2 * u, 1.5 * u, 7 * u, plain(base), s * 2 * u, -0.5 * u, -4.5 * u); e.rotation.z = s * 0.3; }
-    const m = new THREE.Object3D(); m.position.set(0, 11 * u, 0); head.add(m); g.userData.mouth = m;
+  vbox(g, bw * 0.92, 3 * u * k, 8 * u * k, hm, 0, legH + bh + 1.5 * u * k, bl / 2 - 6 * u * k);
+  const lw = 4 * u * k;
+  const legM = pixMat('leg' + kind, 8, 16, p => { noisy(p, 8, 16, base, 0.14); for (let y = 10; y < 16; y++) for (let x = 0; x < 8; x++) p(x, y, 0x5a4a35, 0.8 + rnd() * 0.3); });
+  for (const x of [-1, 1]) for (const z of [-1, 1]) vbox(g, lw, legH, lw, legM, x * (bw / 2 - lw / 2 - u * k), legH / 2, z * (bl / 2 - lw / 2 - u * k));
+  const neck = new THREE.Group(); neck.position.set(0, legH + bh - 3 * u * k, bl / 2 - 1 * u * k); g.add(neck);
+  vbox(neck, 8 * u * k, 7 * u * k, 4 * u * k, hm, 0, 0, 2 * u * k);
+  vbox(neck, 9 * u * k, 8 * u * k, 8 * u * k, [hm, hm, hm, plain(base), animalFace('bf' + kind, base, 0x6f6c68), hm], 0, -1 * u * k, 7 * u * k);
+  vbox(neck, 7 * u * k, 4 * u * k, 3 * u * k, plain(0x6f6c68, 0.15), 0, -3.5 * u * k, 12 * u * k);
+  const horn = plain(hornC, 0.1);
+  for (const sx of [-1, 1]) {
+    vbox(neck, 4 * u * k, 1.8 * u * k, 1.8 * u * k, horn, sx * 6.6 * u * k, 2.5 * u * k, 6 * u * k);
+    vbox(neck, 1.8 * u * k, 1.8 * u * k, 5 * u * k, horn, sx * 9 * u * k, 2.5 * u * k, 3.3 * u * k);
+    vbox(neck, 1.4 * u * k, 3 * u * k, 1.4 * u * k, horn, sx * 9.2 * u * k, 4 * u * k, 0.4 * u * k);
+    vbox(neck, 3 * u * k, 1.2 * u * k, 2 * u * k, plain(base), sx * 5.5 * u * k, 0.5 * u * k, 4.6 * u * k);
   }
+  const m = new THREE.Object3D(); m.position.set(0, -3.5 * u * k, 14 * u * k); neck.add(m); g.userData.mouth = m;
   const tail = new THREE.Group(); tail.position.set(0, legH + bh - 1 * u, -bl / 2); g.add(tail);
-  vbox(tail, 1.2 * u, 9 * u, 1.2 * u, plain(base), 0, -4.5 * u, -0.6 * u);
-  vbox(tail, 2 * u, 2.5 * u, 2 * u, plain(0x2b2320), 0, -9.5 * u, -0.6 * u);
-  g.userData.neck = neck; g.userData.tail = tail;
+  vbox(tail, 1.2 * u, 8 * u * k, 1.2 * u, plain(base), 0, -4 * u * k, -0.6 * u);
+  vbox(tail, 2 * u, 2.5 * u, 2 * u, plain(0x2b2320), 0, -8.5 * u * k, -0.6 * u);
+  g.userData.neck = neck; g.userData.tail = tail; g.userData.size = { legH, bh, bl, k };
   return g;
 }
-// Sheep (front is +z)
+// Ducks (vịt), front is +z. The function keeps the old name so the flock logic is shared.
 function sheep() {
   const g = new THREE.Group(), u = 1 / 16;
-  const woolM = pixMat('wool', 16, 16, p => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p(x, y, 0xeee8da, ((x >> 1) + (y >> 1)) % 3 === 0 ? 0.86 : 0.97 + rnd() * 0.06); });
-  vbox(g, 10 * u, 9 * u, 14 * u, woolM, 0, 6 * u + 4.5 * u, 0);
-  vbox(g, 8 * u, 2 * u, 10 * u, woolM, 0, 15.5 * u, 0);
-  const legM = pixMat('sleg', 8, 16, p => { noisy(p, 8, 16, 0xeee8da, 0.1); for (let y = 6; y < 16; y++) for (let x = 0; x < 8; x++) p(x, y, 0x2b2522, 0.9 + rnd() * 0.2); });
-  for (const x of [-3, 3]) for (const z of [-5, 5]) vbox(g, 3 * u, 7 * u, 3 * u, legM, x * u, 3.5 * u, z * u);
-  const head = new THREE.Group(); head.position.set(0, 11 * u, 7 * u); g.add(head);
-  const sf = pixMat('sface', 16, 16, p => {
-    noisy(p, 16, 16, 0x2b2522, 0.15);
-    for (let y = 0; y < 4; y++) for (let x = 0; x < 16; x++) p(x, y, 0xeee8da, 0.95 + rnd() * 0.05);
-    for (const x of [3, 11]) { p(x, 6, 0xffffff); p(x + 1, 6, 0xffffff); p(x + 1, 7, 0x111111); p(x, 7, 0xffffff); }
-    for (let x = 6; x < 10; x++) { p(x, 11, 0xd89a9a); p(x, 12, 0xd89a9a, 0.9); }
-  });
-  const sd = plain(0x2b2522, 0.15);
-  vbox(head, 6 * u, 6 * u, 7 * u, [sd, sd, woolM, sd, sf, sd], 0, 0, 3 * u);
-  vbox(head, 7 * u, 2.5 * u, 4 * u, woolM, 0, 3.4 * u, 1.5 * u);
-  for (const s of [-1, 1]) vbox(head, 2.5 * u, 1.2 * u, 2 * u, sd, s * 4.2 * u, 1.5 * u, 2 * u);
-  const m = new THREE.Object3D(); m.position.set(0, -1 * u, 7 * u); head.add(m);
+  const wm = pixMat('duckW', 16, 16, p => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p(x, y, 0xf7f3e6, 0.9 + rnd() * 0.12); });
+  const wing = pixMat('duckWing', 16, 16, p => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p(x, y, 0xe3dcc8, 0.85 + rnd() * 0.15); });
+  vbox(g, 6 * u, 5 * u, 9 * u, [wing, wing, wm, wm, wm, wm], 0, 6.5 * u, 0);
+  vbox(g, 3 * u, 2.5 * u, 2.5 * u, wm, 0, 8 * u, -5.5 * u);
+  const lm = plain(0xf08a24, 0.1);
+  for (const x of [-1.6, 1.6]) { vbox(g, 1 * u, 3.5 * u, 1 * u, lm, x * u, 1.8 * u, 0.5 * u); vbox(g, 2.2 * u, 0.5 * u, 3 * u, lm, x * u, 0.3 * u, 1.2 * u); }
+  const head = new THREE.Group(); head.position.set(0, 10 * u, 4 * u); g.add(head);
+  const df = pixMat('duckF', 16, 16, p => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p(x, y, 0x2f7a4a, 0.85 + rnd() * 0.2); for (const x of [3, 11]) { p(x, 5, 0xffffff); p(x + 1, 5, 0x111111); p(x, 6, 0x111111); p(x + 1, 6, 0x111111); } });
+  const hs = plain(0x2f7a4a, 0.15);
+  vbox(head, 4 * u, 4 * u, 4 * u, [hs, hs, hs, hs, df, hs], 0, 0, 0);
+  vbox(head, 3.2 * u, 1 * u, 3.4 * u, lm, 0, -0.8 * u, 3.4 * u);
+  const m = new THREE.Object3D(); m.position.set(0, -0.8 * u, 5.2 * u); head.add(m);
   g.userData.head = head; g.userData.mouth = m;
   return g;
 }
-
 const idlers = [];
 function idle(p, kind, ph = Math.random() * 6) {
   p.userData.baseArms = p.userData.arms.map(a => [a.rotation.x, a.rotation.z]);
   idlers.push({ p, kind, ph, w: 0 }); return p;
 }
 // Mary and Joseph
-const mary = person({ h: 1.65, robe: 0xe7dccb, cape: 0x2f5fa8, skin: 0xd2a27c, hair: 0x4a2e1c, head: 'veil', veil: 0x2f5fa8, kneel: true, belt: 0x2f5fa8, goldTrim: true });
+const mary = person({ h: 1.65, robe: 0xf3eee2, cape: 0x3a6bb5, skin: 0xd9a981, hair: 0x1d1712, head: 'veil', veil: 0x3a6bb5, kneel: true, belt: 0x3a6bb5, collar: 0xe9b949, goldTrim: true });
 mary.position.set(-0.85, 0.08, 0.35); face(mary, 0, 0.1); scene.add(mary); idle(mary, 'pray', 0);
-const joseph = person({ h: 1.8, robe: 0x7a4e2a, cape: 0xa48a62, skin: 0xb8865e, hair: 0x4a3020, beard: 0x4a3020, head: 'hood', hoodC: 0xa48a62, staff: true, pose: 'pray' });
-joseph.position.set(1.0, 0.08, -0.25); face(joseph, 0, 0.1); scene.add(joseph); idle(joseph, 'pray', 1.7);
+const joseph = person({ h: 1.8, robe: 0x6b4a2a, cape: 0x8a6a3a, skin: 0xc29068, hair: 0x1d1712, beard: 0x2a2018, head: 'khan', staff: true, pose: 'pray', collar: 0xe9b949, belt: 0xe9b949 });
+joseph.position.set(0.95, 0.08, -0.85); face(joseph, 0, 0.1); scene.add(joseph); idle(joseph, 'pray', 1.7);
 
 // Manger and Child
 const manger = new THREE.Group();
@@ -567,7 +670,7 @@ scene.add(manger);
 const halo = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.012, 6, 24), new THREE.MeshBasicMaterial({ color: 0xffe08a }));
 const babyGlow = glow(0xffe2a0, 2.6, 0);
 {
-  const wood = M(0x6b4528);
+  const wood = M(0xc2a95a);
   add(manger, new THREE.BoxGeometry(1.0, 0.3, 0.5), wood, 0, 0.55, 0);
   add(manger, new THREE.BoxGeometry(0.96, 0.06, 0.46), M(0xd4a94f), 0, 0.72, 0);
   for (const x of [-0.42, 0.42]) {
@@ -580,87 +683,142 @@ const babyGlow = glow(0xffe2a0, 2.6, 0);
   const bs = plain(0xe8b894, 0.06);
   vbox(manger, 0.15, 0.15, 0.15, [plain(0x6a4a30, 0.1), bs, bf, bs, bs, bs], 0.2, 0.85, 0).rotation.z = 0; // face looks up
   halo.position.set(0.24, 0.98, 0); halo.visible = false; manger.add(halo);
+  { // lotus flower (hoa sen) beside the Child
+    const f = new THREE.Group(); f.position.set(-0.36, 0.75, 0.2); manger.add(f);
+    for (let k = 0; k < 8; k++) { const pe = add(f, new THREE.ConeGeometry(0.06, 0.2, 4), M(k % 2 ? 0xf49ac1 : 0xf8b7d3), 0, 0.1, 0); pe.rotation.set(0.5, k * 0.78, 0, 'YXZ'); pe.translateY(0.04); }
+    add(f, new THREE.SphereGeometry(0.04, 5, 4), M(0xf2c35b), 0, 0.12, 0);
+  }
   babyGlow.position.set(0.05, 0.9, 0); manger.add(babyGlow);
 }
 let babyOn = false, babyRamp = 0;
 makeTappable(manger, 0.6, new THREE.Vector3(0, 0.75, 0), () => {
   if (!babyOn) { babyOn = true; discover('nino'); sfx.bells(); }
-  say(manger, 'Hoy nos ha nacido un Salvador: el Niño Jesús.', 1.7);
+  say(manger, 'Hoy nos ha nacido un Salvador: el Niño Jesús. Chúa Hài Đồng đã giáng sinh!', 1.7);
 }, 'Niño Jesús');
 
 // Ox and donkey
-const ox = animal('ox'); ox.position.set(-1.75, 0.08, -0.85); face(ox, 0, 0.2); scene.add(ox);
-const donkey = animal('donkey'); donkey.position.set(1.85, 0.08, 0.25); face(donkey, 0.1, 0.5); scene.add(donkey);
+const ox = animal('calf'); ox.position.set(-1.75, 0.08, -0.85); face(ox, 0, 0.2); scene.add(ox);
+const donkey = animal('buffalo'); donkey.position.set(2.15, 0.08, 0.6); face(donkey, 0.3, 0.6); scene.add(donkey);
+// A boy (cậu bé chăn trâu) sits on the buffalo
+const boy = person({ h: 1.0, robe: 0x4a6f9a, skin: 0xd2a07a, hair: 0x1d1712, head: 'nonla', kneel: true, kid: true, pose: 'hold', belt: 0x2a2a30 });
+{
+  const z = donkey.userData.size; boy.position.set(0, z.legH + z.bh + 0.07, 0.15); donkey.add(boy); idle(boy, 'look');
+  makeTappable(boy, 0.45, new THREE.Vector3(0, 0.5, 0), () => { say(boy, 'Xin chào! Mi búfalo me ayuda en el arrozal. ¡Dale arroz de la canasta!', 1.6, 5); sfx.chime(); }, 'niño');
+}
 
 // Sheep
 const flock = [];
-const sheepSpots = [[3.6, 3.4], [4.4, 4.6], [5.2, 2.8], [7.4, 4.4], [3.0, 5.4], [-4.2, 3.8], [-5.2, 4.9], [-3.4, 5.6]];
+const sheepSpots = [[3.6, 3.4], [4.4, 4.9], [2.9, 5.6], [7.4, 5.0], [-7.4, -0.5], [-9.9, -1.2], [-8.8, -3.7]];
 for (const [x, z] of sheepSpots) {
   const s = sheep(); s.position.set(x, 0, z); s.rotation.y = Math.random() * Math.PI * 2; scene.add(s);
-  s.userData.baseY = 0; s.userData.hop = 0; s.userData.phase = Math.random() * 10;
+  s.userData.baseY = 0; s.userData.hop = 0; s.userData.phase = Math.random() * 10; s.scale.setScalar(1.35);
   flock.push(s);
-  makeTappable(s, 0.55, new THREE.Vector3(0, 0.5, 0.1), () => {
-    s.userData.hop = 1; sfx.baa();
-    if (holding) { feed(s, 'oveja'); } else say(s, '¡Beee!', 1.2, 2.5);
+  makeTappable(s, 0.4, new THREE.Vector3(0, 0.3, 0.1), () => {
+    s.userData.hop = 1; sfx.quack();
+    if (holding) { feed(s, 'oveja'); } else say(s, '¡Cuac cuac!', 1.0, 2.5);
     discover('ovejas');
-  }, 'oveja');
+  }, 'pato');
 }
 
-// Shepherds (poncho and felt hat, Andean style) and campfire
+// Campesinos (nón lá and áo bà ba): a farmer and a fisherman come with their gifts
 const shepherdLines = [
-  '¡Vengan a ver al Niño que ha nacido!',
-  'Un ángel nos anunció una gran alegría.',
-  'Traje mis ovejas para adorar al Niño.',
-  'Esta noche ninguna estrella brilla como esa.'
+  ['Chúc mừng Giáng sinh! ¡Vengan a ver al Niño que ha nacido!', 'Dejé mi arrozal para adorar al Niño.', 'Un ángel nos anunció una gran alegría.'],
+  ['Vengo del río con mi red. ¡Ha nacido el Niño!', 'Esta noche los faroles brillan más que nunca.', 'Chúc bình an! Paz para todos.']
 ];
 const shepherds = [];
-for (const [x, z, poncho] of [[4.6, 2.2, 0xb3262e], [5.9, 1.2, 0x2d6a8e]]) {
-  const p = person({ h: 1.75, robe: 0x5b4636, poncho: [poncho, 0xf2c35b, 0x1f1f1f, 0xffffff], skin: 0xb07a52, hair: 0x1d1712, head: 'hat', staff: true, pose: 'hold' });
+[[4.6, 2.2, { robe: 0x7b5a35, legs: 0x1e1e24, pose: 'hold' }, 0], [5.9, 1.2, { robe: 0x3b5f8a, legs: 0xcdbb8c, staff: true, pose: 'hold' }, 1]].forEach(([x, z, o, li]) => {
+  const p = person({ h: 1.75, skin: 0xc08a60, hair: 0x1d1712, head: 'nonla', ...o });
   p.position.set(x, 0, z); face(p, 0, 0.3); scene.add(p);
-  let i = Math.floor(Math.random() * shepherdLines.length);
+  let i = 0;
   makeTappable(p, 0.6, new THREE.Vector3(0, 1.0, 0), () => {
-    say(p, shepherdLines[i++ % shepherdLines.length], 2.4); discover('pastores'); sfx.chime();
-  }, 'pastor');
+    say(p, shepherdLines[li][i++ % shepherdLines[li].length], 2.4); discover('pastores'); sfx.chime();
+  }, 'campesino');
   shepherds.push(p); idle(p, 'look');
-}
-// Don Bosco, shepherd of the young, joins the shepherds by the fire
+});
+
+// Salesian technical workshop (xưởng nghề Don Bosco): Don Bosco teaches young apprentices
 const boscoLines = [
-  'Soy Don Bosco. ¡Estén siempre alegres!',
+  'Soy Don Bosco. Aquí los jóvenes aprenden un oficio y a ser felices.',
+  'Học nghề, học làm người. Aprender un oficio es aprender a vivir con dignidad.',
   'Basta que sean jóvenes para que yo los ame.',
-  'Buenos cristianos y honrados ciudadanos.',
-  'Hagan el bien, sean alegres y dejen cantar a los pajaritos.'
+  '¡Estén siempre alegres!'
 ];
-const bosco = person({ h: 1.72, robe: 0x1b1b20, skin: 0xd9ab86, hair: 0x2a1d14, buttons: true, collar: 0xf4f1ea, belt: 0x1b1b20, pose: 'open' });
-bosco.position.set(4.9, 0, 4.3); face(bosco, 0, 0.3); scene.add(bosco); idle(bosco, 'bosco', 0);
+const apprenticeLines = ['Estoy aprendiendo carpintería. ¡Pronto haré una cuna!', 'Mi maestro me enseña a trabajar con alegría.', 'Cảm ơn Don Bosco! Gracias por darme un futuro.'];
+const workshop = new THREE.Group(); workshop.position.set(-6.5, 0, 3.8); scene.add(workshop);
 {
-  // white collar and two children at his side
-  for (const [x, z, c] of [[-0.55, 0.15, 0xc0392b], [0.6, 0.05, 0x2f6db5]]) {
-    const kid = person({ h: 1.1, robe: c, skin: 0xc28d63, hair: 0x2a1d14, kid: true, pose: 'hold', belt: 0x3a3226 });
-    kid.position.set(x, 0, z); bosco.add(kid); idle(kid, 'look');
-  }
+  const bamboo = M(0xcdb765), dark = M(0xa38a3e), wood = M(0x8a6a3a), metal = M(0x6f7078);
+  add(workshop, new THREE.BoxGeometry(4.6, 0.06, 3.4), M(0x9b7a45), 0, 0.03, 0);
+  for (const x of [-2.1, 2.1]) for (const z of [-1.5, 1.5]) add(workshop, new THREE.CylinderGeometry(0.08, 0.1, 2.7, 6), bamboo, x, 1.35, z);
+  const roof = add(workshop, new THREE.BoxGeometry(5.0, 0.14, 3.9), M(0x6d5a2c), 0, 2.78, 0); roof.rotation.x = 0.0;
+  add(workshop, new THREE.BoxGeometry(5.0, 0.1, 0.5), M(0x7f6a36), 0, 2.92, -1.6);
+  for (let i = 0; i < 12; i++) add(workshop, new THREE.BoxGeometry(0.34, 2.5, 0.08), i % 2 ? bamboo : dark, -2.0 + i * 0.37, 1.25, -1.6); // back wall
+  // workbench with a vise, planks and tools
+  add(workshop, new THREE.BoxGeometry(2.2, 0.08, 0.8), wood, 0.2, 0.9, -0.5);
+  for (const x of [-0.8, 1.2]) add(workshop, new THREE.BoxGeometry(0.1, 0.9, 0.7), wood, x, 0.45, -0.5);
+  add(workshop, new THREE.BoxGeometry(0.5, 0.16, 0.3), metal, 1.0, 1.0, -0.5);
+  add(workshop, new THREE.BoxGeometry(0.9, 0.06, 0.25), M(0xc9a263), -0.2, 0.97, -0.5);
+  // wall tools: saw, hammer, wrench, gear
+  add(workshop, new THREE.BoxGeometry(0.9, 0.2, 0.03), metal, -1.4, 1.7, -1.5);
+  add(workshop, new THREE.BoxGeometry(0.1, 0.5, 0.03), wood, -0.2, 1.7, -1.5);
+  add(workshop, new THREE.BoxGeometry(0.34, 0.12, 0.03), metal, -0.2, 1.95, -1.5);
+  add(workshop, new THREE.BoxGeometry(0.14, 0.7, 0.03), metal, 0.4, 1.65, -1.5);
+  add(workshop, new THREE.CylinderGeometry(0.28, 0.28, 0.06, 8).rotateX(Math.PI / 2), metal, 1.3, 1.7, -1.5);
+  add(workshop, new THREE.CylinderGeometry(0.1, 0.1, 0.08, 6).rotateX(Math.PI / 2), M(0x2b2b30), 1.3, 1.7, -1.48);
+  // anvil and a stool
+  add(workshop, new THREE.BoxGeometry(0.5, 0.3, 0.3), M(0x3a3a42), 1.7, 0.25, 0.9);
+  add(workshop, new THREE.BoxGeometry(0.3, 0.3, 0.3), M(0x3a3a42), 1.7, 0.1, 0.9);
+  add(workshop, new THREE.BoxGeometry(0.4, 0.06, 0.4), wood, -1.7, 0.45, 0.8);
+  for (const [dx, dz] of [[-0.15, -0.15], [0.15, -0.15], [-0.15, 0.15], [0.15, 0.15]]) add(workshop, new THREE.BoxGeometry(0.05, 0.42, 0.05), wood, -1.7 + dx, 0.22, 0.8 + dz);
+  lantern(workshop, 0, 2.5, 0.8, 0xf2b630, 0.3, 1.8);
+  lantern(workshop, -1.8, 2.45, 1.4, 0xd42b2b, 0.22, 1.2);
+  lantern(workshop, 1.8, 2.45, 1.4, 0xe0481f, 0.22, 1.2);
+  // sign board: Trường Nghề Don Bosco
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = '#5a1f1a'; g.fillRect(0, 0, 1024, 256); g.strokeStyle = '#f2c35b'; g.lineWidth = 8; g.strokeRect(14, 14, 996, 228);
+  g.textAlign = 'center'; g.fillStyle = '#f2c35b'; g.font = '700 80px "Nunito Sans", system-ui, sans-serif'; g.fillText('Trường Nghề Don Bosco', 512, 120);
+  g.fillStyle = '#f6ecd6'; g.font = '600 48px "Nunito Sans", system-ui, sans-serif'; g.fillText('Taller salesiano de oficios', 512, 200);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  add(workshop, new THREE.PlaneGeometry(2.6, 0.65), new THREE.MeshBasicMaterial({ map: tex }), 0, 2.5, 1.72);
+  const sg = glow(0xffc070, 2.4, 0.35); sg.position.set(0, 2.5, 1.9); workshop.add(sg);
+}
+const bosco = person({ h: 1.72, robe: 0x1b1b20, skin: 0xd9ab86, hair: 0x2a1d14, buttons: true, collar: 0xf4f1ea, belt: 0x1b1b20, pose: 'open' });
+bosco.position.set(-5.1, 0, 4.6); face(bosco, 0, 2.5); scene.add(bosco); idle(bosco, 'bosco', 0);
+{
   let i = 0;
   makeTappable(bosco, 0.7, new THREE.Vector3(0, 1.0, 0), () => {
-    say(bosco, boscoLines[i++ % boscoLines.length], 2.3); discover('bosco'); sfx.chime();
+    say(bosco, boscoLines[i++ % boscoLines.length], 2.3, 6); discover('bosco'); sfx.chime();
   }, 'Don Bosco');
+  const apps = [
+    { x: -6.8, z: 3.6, o: { robe: 0x2f7a5a, legs: 0x2a2a30, tool: 'hammer', pose: 'hold' }, kind: 'hammer', look: [-6.8, 2.9] },
+    { x: -8.0, z: 4.7, o: { robe: 0xb5452f, legs: 0x3a3226, pose: 'hold' }, kind: 'look', look: [-5.2, 4.6] }
+  ];
+  apps.forEach((ap, k) => {
+    const a = person({ h: 1.25, skin: 0xc79468, hair: 0x1d1712, kid: true, belt: 0x3a3226, ...ap.o });
+    a.position.set(ap.x, 0, ap.z); face(a, ap.look[0], ap.look[1]); scene.add(a); idle(a, ap.kind);
+    let j = k;
+    makeTappable(a, 0.55, new THREE.Vector3(0, 0.8, 0), () => { say(a, apprenticeLines[j++ % apprenticeLines.length], 2.0, 5); discover('bosco'); sfx.chime(); }, 'aprendiz');
+  });
 }
-// Wooden sign of the university at the entrance
+// Sign of the university at the entrance
 {
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 640;
   const g = c.getContext('2d');
-  g.fillStyle = '#6b4528'; g.fillRect(0, 0, 1024, 512);
-  for (let y = 0; y < 512; y += 64) { g.fillStyle = y % 128 ? '#5f3d23' : '#734b2c'; g.fillRect(0, y, 1024, 60); }
-  g.strokeStyle = '#f2c35b'; g.lineWidth = 10; g.strokeRect(24, 24, 976, 464);
+  g.fillStyle = '#6b4528'; g.fillRect(0, 0, 1024, 640);
+  for (let y = 0; y < 640; y += 64) { g.fillStyle = y % 128 ? '#5f3d23' : '#734b2c'; g.fillRect(0, y, 1024, 60); }
+  g.strokeStyle = '#f2c35b'; g.lineWidth = 10; g.strokeRect(24, 24, 976, 592);
   g.textAlign = 'center'; g.fillStyle = '#f6ecd6';
-  g.font = '600 50px "Nunito Sans", system-ui, sans-serif'; g.fillText('Universidad Politécnica Salesiana', 512, 130);
-  g.font = '40px "Nunito Sans", system-ui, sans-serif'; g.fillText('Carrera de Diseño Multimedia', 512, 200);
-  g.fillStyle = '#f2c35b'; g.font = 'italic 64px Marcellus, Georgia, serif'; g.fillText('Da mihi animas, cetera tolle', 512, 320);
-  g.fillStyle = '#f6ecd6'; g.font = '34px "Nunito Sans", system-ui, sans-serif'; g.fillText('Pesebre Vivo · Navidad 2026', 512, 410);
+  g.font = '600 50px "Nunito Sans", system-ui, sans-serif'; g.fillText('Universidad Politécnica Salesiana', 512, 110);
+  g.font = '40px "Nunito Sans", system-ui, sans-serif'; g.fillText('Carrera de Diseño Multimedia', 512, 170);
+  g.fillStyle = '#f2c35b'; g.font = '600 52px "Nunito Sans", system-ui, sans-serif'; g.fillText('El Niño Jesús en el', 512, 290);
+  g.fillText('mundo salesiano: Vietnam', 512, 355);
+  g.font = 'italic 56px Marcellus, Georgia, serif'; g.fillText('Da mihi animas, cetera tolle', 512, 470);
+  g.fillStyle = '#f6ecd6'; g.font = '34px "Nunito Sans", system-ui, sans-serif'; g.fillText('Pesebre Vivo · Navidad 2026', 512, 560);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  const sign = new THREE.Group(); sign.position.set(-6.2, 0, 5.2); sign.lookAt(0, 0, 8.5); scene.add(sign);
-  add(sign, new THREE.PlaneGeometry(1.8, 0.9), new THREE.MeshLambertMaterial({ map: tex, emissive: 0x332211, emissiveMap: tex }), 0, 1.35, 0.06);
-  add(sign, new THREE.BoxGeometry(1.9, 1.0, 0.08), M(0x4a2f1c), 0, 1.35, 0);
-  for (const x of [-0.8, 0.8]) add(sign, new THREE.CylinderGeometry(0.06, 0.07, 1.4, 6), M(0x4a2f1c), x, 0.7, -0.05);
-  const sl = glow(0xffc070, 1.1, 0.7); sl.position.set(0, 2.0, 0.2); sign.add(sl);
+  const sign = new THREE.Group(); sign.position.set(6.8, 0, 6.4); sign.lookAt(0, 0, 9.5); scene.add(sign);
+  add(sign, new THREE.PlaneGeometry(1.9, 1.19), new THREE.MeshLambertMaterial({ map: tex, emissive: 0x332211, emissiveMap: tex }), 0, 1.45, 0.06);
+  add(sign, new THREE.BoxGeometry(2.0, 1.29, 0.08), M(0x4a2f1c), 0, 1.45, 0);
+  for (const x of [-0.85, 0.85]) add(sign, new THREE.CylinderGeometry(0.06, 0.07, 1.5, 6), M(0x4a2f1c), x, 0.75, -0.05);
+  const sl = glow(0xffc070, 1.1, 0.7); sl.position.set(0, 2.2, 0.2); sign.add(sl);
 }
 const flames = [];
 {
@@ -675,6 +833,8 @@ const flames = [];
 }
 
 // Angel
+const angelLines = ['Chúc mừng Giáng sinh! ¡Gloria a Dios en las alturas!', 'Bình an! ¡Paz en la tierra a los hombres que ama el Señor!', '¡No teman! Les traigo una gran alegría: ha nacido el Salvador.'];
+let angelI = 0;
 const angel = new THREE.Group();
 {
   const body = person({ h: 1.6, robe: 0xf7f3ea, skin: 0xe2b48f, hair: 0xe0b84a, belt: 0xe9b949, pose: 'open', goldTrim: true });
@@ -694,7 +854,7 @@ const angel = new THREE.Group();
   angel.scale.setScalar(0.85);
   scene.add(angel);
   makeTappable(angel, 0.9, new THREE.Vector3(0, 0.9, 0), () => {
-    say(angel, '¡Gloria a Dios en las alturas, y en la tierra paz a los hombres!', 2.2, 6);
+    say(angel, angelLines[angelI++ % angelLines.length], 2.2, 6);
     sfx.choir(); discover('angel');
   }, 'ángel');
 }
@@ -712,9 +872,11 @@ const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 1.0, 1, 20, 1, true
   }
   const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.12, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.04, bevelSegments: 1 });
   geo.center();
-  const sm = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffe7a3 }));
+  const sm = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xe8281f }));
+  const inner = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffd23a })); inner.scale.set(0.62, 0.62, 1.4); sm.add(inner);
+  for (let i = 0; i < 5; i++) { const t = add(sm, new THREE.BoxGeometry(0.04, 0.5, 0.04), M(0xffd23a), (i - 2) * 0.16, -0.75, 0); }
   star.add(sm); star.userData.mesh = sm;
-  star.add(glow(0xffe6a0, 5.5, 0.9));
+  star.add(glow(0xff8a5a, 5.5, 0.9));
   star.add(glow(0xbfd4ff, 11, 0.35));
   const pl = new THREE.PointLight(0xfff1c8, 3, 20, 1); star.add(pl);
   // beam from star to the manger
@@ -729,24 +891,24 @@ let starOn = false;
 makeTappable(star, 1.6, new THREE.Vector3(), () => {
   if (!starOn) {
     starOn = true; discover('estrella'); sfx.bells();
-    say(star, 'La estrella guía a los Reyes Magos hacia el portal.', -1.4, 6);
+    say(star, 'El farol-estrella (đèn ông sao) guía a los Reyes Magos hasta el portal.', -1.4, 6);
     startKings();
-  } else say(star, 'Sigue la luz de la estrella.', -1.4, 3);
+  } else say(star, 'Sigue la luz del farol-estrella.', -1.4, 3);
 }, 'estrella');
 
-// Three Kings, far on the dunes until the star calls them
+// Three Kings, far in the rice fields until the star calls them
 const kings = [];
 const kingDefs = [
-  { name: 'Melchor', robe: 0x6a2c8a, cape: 0xe0b23f, skin: 0xe0b08a, hair: 0xe8e4dc, beard: 0xe8e4dc, head: 'crown', gift: 0xe9b949, line: 'Soy Melchor y traigo oro para el Rey.' },
-  { name: 'Gaspar', robe: 0x2e6b48, cape: 0xb5452f, skin: 0xd6a07a, hair: 0x7a4a24, beard: 0x7a4a24, head: 'crown', gift: 0x9a6b3a, line: 'Soy Gaspar y traigo incienso para Dios.' },
-  { name: 'Baltasar', robe: 0xa8322b, cape: 0x23408a, skin: 0x6e4428, hair: 0x1a1210, beard: 0x1a1210, head: 'turban', gift: 0x3f6f73, line: 'Soy Baltasar y traigo mirra para el Hombre.' }
+  { name: 'Melchor', robe: 0xd9a520, cape: 0xb5282a, skin: 0xe0b08a, hair: 0xe8e4dc, beard: 0xe8e4dc, head: 'mao', gift: 0xe6d28a, line: 'Soy Melchor y traigo arroz dorado: el pan de mi tierra para el Niño.' },
+  { name: 'Gaspar', robe: 0xb5282a, cape: 0xe9b949, skin: 0xd6a07a, hair: 0x2a1d14, beard: 0x2a1d14, head: 'mao', gift: 0xb02020, line: 'Soy Gaspar y traigo té y una caja de laca hecha a mano en mi país.' },
+  { name: 'Baltasar', robe: 0x23408a, cape: 0xd9a520, skin: 0x8a5a38, hair: 0x1a1210, beard: 0x1a1210, head: 'mao', gift: 0x2f8f7a, line: 'Soy Baltasar y traigo seda y una flor de loto para el Niño.' }
 ];
 const kingEnd = [[-2.9, 2.0], [-3.6, 2.9], [-4.3, 1.6]];
 const kingPath = new THREE.CatmullRomCurve3([
-  new THREE.Vector3(-24, 0, -20), new THREE.Vector3(-17, 0, -11), new THREE.Vector3(-11, 0, -2), new THREE.Vector3(-6.5, 0, 3.2), new THREE.Vector3(-3.6, 0, 2.2)
+  new THREE.Vector3(-24, 0, -20), new THREE.Vector3(-17, 0, -11), new THREE.Vector3(-12.5, 0, -5), new THREE.Vector3(-11, 0, 0.8), new THREE.Vector3(-7, 0, 1.2), new THREE.Vector3(-3.8, 0, 2.2)
 ]);
 kingDefs.forEach((d, i) => {
-  const k = person({ h: 1.8, robe: d.robe, cape: d.cape, skin: d.skin, hair: d.hair, beard: d.beard, head: d.head, pose: 'gift', goldTrim: true, belt: 0xe9b949 });
+  const k = person({ h: 1.8, robe: d.robe, cape: d.cape, skin: d.skin, hair: d.hair, beard: d.beard, head: d.head, pose: 'gift', goldTrim: true, belt: 0xe9b949, collar: 0xe9b949 });
   const gift = add(k, new THREE.BoxGeometry(0.2, 0.18, 0.2), M(d.gift, { emissive: 0x221100 }), 0, 0.95, 0.5);
 
   k.userData = { ...k.userData, def: d, gift, delay: i * 0.05, arrived: false };
@@ -767,7 +929,7 @@ const KINGS_SECS = 26;
 function startKings() { if (kingsT < 0) kingsT = 0; }
 const gifts = [];
 
-// Basket with carrots and hay (grab one, bring it to an animal)
+// Basket with rice sheaves (grab one, bring it to a buffalo or a duck)
 const basket = new THREE.Group();
 basket.position.set(-1.4, 0.08, 1.55);
 scene.add(basket);
@@ -775,16 +937,16 @@ scene.add(basket);
   add(basket, new THREE.CylinderGeometry(0.3, 0.22, 0.28, 10, 1, true), M(0x9c6b33, { side: THREE.DoubleSide }), 0, 0.14, 0);
   add(basket, new THREE.CylinderGeometry(0.22, 0.22, 0.02, 10), M(0x7c5326), 0, 0.01, 0);
   add(basket, new THREE.TorusGeometry(0.3, 0.025, 5, 16, Math.PI), M(0x7c5326), 0, 0.28, 0);
-  for (let i = 0; i < 5; i++) { const c = add(basket, new THREE.ConeGeometry(0.035, 0.22, 6), M(0xe8731e), Math.cos(i * 1.3) * 0.12, 0.3, Math.sin(i * 1.3) * 0.12); c.rotation.set(Math.PI + 0.4 * Math.cos(i), 0, 0.4 * Math.sin(i)); }
-  add(basket, new THREE.IcosahedronGeometry(0.17, 0), M(0xd4a94f), 0.08, 0.27, -0.05).scale.set(1, 0.5, 1);
+  for (let i = 0; i < 7; i++) { const c = add(basket, new THREE.BoxGeometry(0.025, 0.45, 0.025), M(i % 2 ? 0xe6c24a : 0xd9aa32), Math.cos(i * 1.1) * 0.12, 0.42, Math.sin(i * 1.1) * 0.12); c.rotation.set(0.35 * Math.sin(i * 1.1), 0, -0.35 * Math.cos(i * 1.1)); }
+  add(basket, new THREE.BoxGeometry(0.3, 0.04, 0.3), M(0xb23a2a), 0, 0.3, 0);
 }
 function makeCarrot() {
   const g = new THREE.Group();
-  const c = add(g, new THREE.ConeGeometry(0.04, 0.24, 6), M(0xe8731e), 0, 0, 0); c.rotation.x = Math.PI / 2;
-  for (let i = 0; i < 3; i++) { const l = add(g, new THREE.ConeGeometry(0.015, 0.1, 4), M(0x3f8a3a), (i - 1) * 0.015, 0, -0.16); l.rotation.x = -Math.PI / 2 + (i - 1) * 0.3; }
+  for (let i = 0; i < 5; i++) { const c = add(g, new THREE.BoxGeometry(0.018, 0.018, 0.26), M(i % 2 ? 0xe6c24a : 0xd9aa32), (i - 2) * 0.012, (i % 2) * 0.01, 0); c.rotation.y = (i - 2) * 0.07; }
+  add(g, new THREE.BoxGeometry(0.06, 0.06, 0.02), M(0xb23a2a), 0, 0, 0.05);
   return g;
 }
-let holding = null; // carrot mesh when holding
+let holding = null; // rice sheaf mesh when holding
 const holdEl = document.getElementById('hold');
 makeTappable(basket, 0.45, new THREE.Vector3(0, 0.25, 0), (src) => {
   if (holding) return;
@@ -796,9 +958,9 @@ function grabCarrot(src) {
   sfx.pop();
   if (src && src.isXR) { src.controller.add(holding); holding.position.set(0, 0, -0.08); holding.userData.controller = src.controller; }
   else { camera.add(holding); holding.position.set(0.18, -0.16, -0.5); holding.rotation.set(0.3, -0.5, 0); }
-  holdEl.textContent = 'Llevas una zanahoria. Tócale la boca al burrito, al buey o a una oveja.';
+  holdEl.textContent = 'Llevas arroz. Tócale la boca al búfalo, al búfalo pequeño o a un pato.';
   holdEl.hidden = false;
-  captionEl.textContent = 'Acerca la zanahoria a un animal para darle de comer.';
+  captionEl.textContent = 'Acerca el arroz a un animal para darle de comer.';
 }
 function dropCarrot() {
   if (!holding) return;
@@ -809,18 +971,18 @@ function feed(who, kind) {
   dropCarrot();
   who.userData.eating = 2.2;
   sfx.crunch();
-  if (kind === 'burro') { setTimeout(sfx.heehaw, 600); say(who, '¡Ñam ñam! ¡Gracias por la zanahoria!', 2.1, 4); discover('burrito'); }
-  else if (kind === 'buey') { setTimeout(sfx.moo, 600); say(who, '¡Muuu! ¡Qué rica!', 2.2, 4); discover('burrito'); }
-  else { say(who, '¡Beee! ¡Ñam!', 1.3, 3); }
+  if (kind === 'burro') { setTimeout(sfx.moo, 600); say(who, '¡Ñam ñam! Cảm ơn! Gracias por el arroz.', 2.1, 4); discover('burrito'); }
+  else if (kind === 'buey') { setTimeout(sfx.moo, 600); say(who, '¡Muuu! ¡Qué rico!', 1.7, 4); discover('burrito'); }
+  else { say(who, '¡Cuac! ¡Ñam!', 1.0, 3); }
 }
-makeTappable(donkey, 0.7, new THREE.Vector3(0, 1.1, 0.4), () => {
+makeTappable(donkey, 0.8, new THREE.Vector3(0, 0.85, 0.55), () => {
   if (holding) feed(donkey, 'burro');
-  else { say(donkey, 'El burrito tiene hambre. Trae una zanahoria de la canasta.', 2.1, 4); sfx.heehaw(); }
-}, 'burrito');
-makeTappable(ox, 0.8, new THREE.Vector3(0, 1.1, 0.4), () => {
+  else { say(donkey, 'El búfalo tiene hambre. Trae arroz de la canasta.', 2.4, 4); sfx.moo(); }
+}, 'búfalo');
+makeTappable(ox, 0.7, new THREE.Vector3(0, 0.65, 0.45), () => {
   if (holding) feed(ox, 'buey');
-  else { say(ox, 'El buey calienta al Niño con su aliento. Trae una zanahoria.', 2.2, 4); sfx.moo(); }
-}, 'buey');
+  else { say(ox, 'El búfalo pequeño también quiere arroz.', 1.7, 4); sfx.moo(); }
+}, 'búfalo pequeño');
 
 // Fireflies
 const flies = (() => {
@@ -832,12 +994,12 @@ const flies = (() => {
   return { pts, seed, pos };
 })();
 
-// Snow and string lights for the finale
+// Falling lotus petals and string lights for the finale
 const snow = (() => {
   const n = 1400, pos = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) pos.set([(Math.random() - 0.5) * 30, Math.random() * 14, (Math.random() - 0.5) * 30], i * 3);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const pts = new THREE.Points(g, new THREE.PointsMaterial({ map: GLOW, color: 0xffffff, size: 0.12, transparent: true, depthWrite: false, opacity: 0 }));
+  const pts = new THREE.Points(g, new THREE.PointsMaterial({ map: GLOW, color: 0xffb3cf, size: 0.16, transparent: true, depthWrite: false, opacity: 0 }));
   scene.add(pts);
   return pts;
 })();
@@ -861,14 +1023,15 @@ function finaleTexture() {
   const g = c.getContext('2d');
   g.textAlign = 'center';
   g.fillStyle = '#f2c35b'; g.shadowColor = 'rgba(255,200,90,0.9)'; g.shadowBlur = 30;
-  g.font = '110px Marcellus, Georgia, serif'; g.fillText('¡Feliz Navidad!', 512, 200);
+  g.font = '100px Marcellus, Georgia, serif'; g.fillText('¡Feliz Navidad!', 512, 150);
+  g.font = '64px Marcellus, Georgia, serif'; g.fillText('Chúc mừng Giáng sinh', 512, 235);
   g.shadowBlur = 0; g.fillStyle = '#f6ecd6';
-  g.font = '600 40px "Nunito Sans", system-ui, sans-serif';
-  g.fillText('Pesebre Vivo en realidad virtual', 512, 300);
+  g.font = '600 38px "Nunito Sans", system-ui, sans-serif';
+  g.fillText('El Niño Jesús en el mundo salesiano: Vietnam', 512, 310);
   g.font = '34px "Nunito Sans", system-ui, sans-serif';
-  g.fillText('Universidad Politécnica Salesiana · Navidad 2026', 512, 360);
-  g.fillText('Magíster Marlon Genovez · Carrera de Diseño Multimedia', 512, 410);
-  g.fillStyle = '#f2c35b'; g.font = 'italic 34px Marcellus, Georgia, serif'; g.fillText('Da mihi animas, cetera tolle', 512, 465);
+  g.fillText('Universidad Politécnica Salesiana · Navidad 2026', 512, 365);
+  g.fillText('Magíster Marlon Genovez · Carrera de Diseño Multimedia', 512, 415);
+  g.fillStyle = '#f2c35b'; g.font = 'italic 34px Marcellus, Georgia, serif'; g.fillText('Da mihi animas, cetera tolle', 512, 468);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 {
@@ -878,8 +1041,8 @@ function finaleTexture() {
 
 // ---------- Discoveries ----------
 const goals = [
-  ['nino', 'Luz del Niño'], ['estrella', 'Estrella'], ['reyes', 'Reyes Magos'],
-  ['burrito', 'Comida al burrito'], ['ovejas', 'Ovejas'], ['pastores', 'Pastores'], ['bosco', 'Don Bosco'], ['angel', 'Ángel']
+  ['nino', 'Luz del Niño'], ['estrella', 'Farol estrella'], ['reyes', 'Reyes Magos'],
+  ['burrito', 'Comida al búfalo'], ['ovejas', 'Patos'], ['pastores', 'Campesinos'], ['bosco', 'Taller de Don Bosco'], ['angel', 'Ángel']
 ];
 const found = new Set();
 const chipsEl = document.getElementById('chips');
@@ -983,6 +1146,16 @@ const sfx = {
   bells() { if (!ac) return; const t = ac.currentTime; ['E6', 'C6', 'G5', 'E6', 'G6'].forEach((n, i) => { tone(NOTE(n), t + i * 0.14, 1.8, { gain: 0.12 }); tone(NOTE(n) * 2.76, t + i * 0.14, 0.6, { gain: 0.03 }); }); },
   chime() { if (!ac) return; const t = ac.currentTime; tone(NOTE('G5'), t, 0.8, { gain: 0.1 }); tone(NOTE('D6'), t + 0.1, 0.9, { gain: 0.08 }); },
   pop() { if (!ac) return; const t = ac.currentTime; tone(NOTE('C6'), t, 0.15, { gain: 0.15, type: 'triangle' }); tone(NOTE('G6'), t + 0.06, 0.2, { gain: 0.1, type: 'triangle' }); },
+  quack() {
+    if (!ac) return; const t = ac.currentTime;
+    for (let i = 0; i < 2; i++) {
+      const s0 = t + i * 0.17, o = ac.createOscillator(), g = ac.createGain(), f = ac.createBiquadFilter();
+      o.type = 'square'; o.frequency.setValueAtTime(520 - i * 40, s0); o.frequency.exponentialRampToValueAtTime(300, s0 + 0.14);
+      f.type = 'bandpass'; f.frequency.value = 1300; f.Q.value = 2.2;
+      g.gain.setValueAtTime(0, s0); g.gain.linearRampToValueAtTime(0.13, s0 + 0.01); g.gain.linearRampToValueAtTime(0.0001, s0 + 0.15);
+      o.connect(f); f.connect(g); g.connect(master); o.start(s0); o.stop(s0 + 0.17);
+    }
+  },
   baa() {
     if (!ac) return; const t = ac.currentTime;
     const o = ac.createOscillator(), g = ac.createGain(), f = ac.createBiquadFilter(), lfo = ac.createOscillator(), lg = ac.createGain();
@@ -1035,19 +1208,48 @@ const sfx = {
   },
   fanfare() { if (!ac) return; const t = ac.currentTime; ['C5', 'E5', 'G5', 'C6', 'E6', 'G6'].forEach((n, i) => tone(NOTE(n), t + i * 0.12, 2.2, { gain: 0.1 })); sfx.choir(); }
 };
-// "Noche de paz" (Silent Night, public domain), music-box style
-const MELODY = [['G4', 1.5], ['A4', .5], ['G4', 1], ['E4', 3], ['G4', 1.5], ['A4', .5], ['G4', 1], ['E4', 3], ['D5', 2], ['D5', 1], ['B4', 3], ['C5', 2], ['C5', 1], ['G4', 3],
+// Vietnamese-flavored music, all synthesized and royalty free:
+// a bamboo flute (sáo trúc) over a plucked zither (đàn tranh), then "Noche de paz" (public domain) in the same colors.
+function pluck(f, t, dur = 1.8, gain = 0.12) { // đàn tranh
+  const o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain(), g2 = ac.createGain();
+  o.type = 'triangle'; o.frequency.setValueAtTime(f * 1.014, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.07);
+  o2.type = 'sine'; o2.frequency.value = f * 2.005; g2.gain.value = 0.35;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); o2.connect(g2); g2.connect(g); g.connect(musicBus);
+  o.start(t); o2.start(t); o.stop(t + dur + 0.05); o2.stop(t + dur + 0.05);
+}
+function flute(f, t, dur, gain = 0.11) { // sáo trúc
+  const o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain(), g2 = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain();
+  o.type = 'sine'; o.frequency.value = f; o2.type = 'sine'; o2.frequency.value = f * 2; g2.gain.value = 0.18;
+  lfo.frequency.value = 5.2; lg.gain.value = f * 0.007; lfo.connect(lg); lg.connect(o.frequency); lg.connect(o2.frequency);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.09); g.gain.setValueAtTime(gain, t + Math.max(0.1, dur - 0.18)); g.gain.linearRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); o2.connect(g2); g2.connect(g); g.connect(musicBus);
+  o.start(t); o2.start(t); lfo.start(t); o.stop(t + dur + 0.05); o2.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
+}
+const PENTA = { // original pentatonic lullaby, in beats
+  A1: [['E5', 1.5], ['G5', .5], ['A5', 2], ['G5', 1], ['E5', 1], ['D5', 2]],
+  A2: [['C5', 1.5], ['D5', .5], ['E5', 2], ['G5', 1], ['E5', 1], ['C5', 2]],
+  B1: [['A5', 1.5], ['C6', .5], ['D6', 2], ['C6', 1], ['A5', 1], ['G5', 2]],
+  B2: [['E5', 1], ['G5', 1], ['A5', 2], ['G5', 1], ['E5', 1], ['D5', 1], ['C5', 1]]
+};
+const SONG_ORDER = ['A1', 'A2', 'B1', 'B2', 'A1', 'B2'];
+const ARP = ['C3', 'G3', 'C4', 'E4', 'G3', 'A3', 'D4', 'G4']; // đàn tranh pattern, one note per half beat... per beat
+const NIGHT = [['G4', 1.5], ['A4', .5], ['G4', 1], ['E4', 3], ['G4', 1.5], ['A4', .5], ['G4', 1], ['E4', 3], ['D5', 2], ['D5', 1], ['B4', 3], ['C5', 2], ['C5', 1], ['G4', 3],
   ['A4', 2], ['A4', 1], ['C5', 1.5], ['B4', .5], ['A4', 1], ['G4', 1.5], ['A4', .5], ['G4', 1], ['E4', 3], ['A4', 2], ['A4', 1], ['C5', 1.5], ['B4', .5], ['A4', 1], ['G4', 1.5], ['A4', .5], ['G4', 1], ['E4', 3],
   ['D5', 2], ['D5', 1], ['F5', 1.5], ['D5', .5], ['B4', 1], ['C5', 3], ['E5', 3], ['C5', 1], ['G4', 1], ['E4', 1], ['G4', 1.5], ['F4', .5], ['D4', 1], ['C4', 6]];
-const CHORDS = 'C C C C G G C C F F C C F F C C G G C C C G C C'.split(' ');
+const NIGHT_CHORDS = 'C C C C G G C C F F C C F F C C G G C C C G C C'.split(' ');
 const CHORD_NOTES = { C: ['C3', 'G3', 'E4'], G: ['G2', 'D3', 'B3'], F: ['F2', 'C3', 'A3'] };
 function playSong() {
   if (!musicOn) return;
-  const beat = 0.62, t0 = ac.currentTime + 0.1;
-  let t = t0;
-  for (const [n, b] of MELODY) { tone(NOTE(n), t, Math.max(1.2, b * beat * 1.6), { gain: 0.14 }); tone(NOTE(n) * 2, t, 0.5, { gain: 0.025 }); t += b * beat; }
-  CHORDS.forEach((c, i) => CHORD_NOTES[c].forEach((n, j) => tone(NOTE(n), t0 + i * 3 * beat + j * 0.08, 3 * beat * 1.1, { gain: 0.05, type: 'triangle', attack: 0.2, dest: musicBus })));
-  musicTimer = setTimeout(playSong, (t - t0 + 2.5) * 1000);
+  const beat = 0.7, t0 = ac.currentTime + 0.1;
+  let t = t0, beats = 0;
+  for (const key of SONG_ORDER) for (const [n, b] of PENTA[key]) { flute(NOTE(n), t, Math.max(0.5, b * beat * 0.98)); t += b * beat; beats += b; }
+  for (let i = 0; i < beats; i++) pluck(NOTE(ARP[i % ARP.length]), t0 + i * beat, 1.6, 0.09);
+  const t1 = t; // "Noche de paz"
+  let tn = t1, nb = 0;
+  for (const [n, b] of NIGHT) { flute(NOTE(n), tn, Math.max(0.6, b * 0.62 * 0.98), 0.1); tn += b * 0.62; nb += b; }
+  NIGHT_CHORDS.forEach((c, i) => CHORD_NOTES[c].forEach((n, j) => pluck(NOTE(n), t1 + i * 3 * 0.62 + j * 0.12, 2.0, 0.06)));
+  musicTimer = setTimeout(playSong, (tn - t0 + 2.5) * 1000);
 }
 const musicBtn = document.getElementById('music');
 function setMusic(on) {
@@ -1160,7 +1362,7 @@ function checkFeedByProximity() {
   const near = (obj, r) => { obj.userData.mouth.getWorldPosition(mouthPos); return mouthPos.distanceTo(hp) < r; };
   if (near(donkey, 0.4)) return feed(donkey, 'burro');
   if (near(ox, 0.45)) return feed(ox, 'buey');
-  for (const s of flock) if (near(s, 0.3)) { s.userData.hop = 1; sfx.baa(); discover('ovejas'); return feed(s, 'oveja'); }
+  for (const s of flock) if (near(s, 0.3)) { s.userData.hop = 1; sfx.quack(); discover('ovejas'); return feed(s, 'oveja'); }
 }
 
 // ---------- Enter VR ----------
@@ -1276,11 +1478,12 @@ renderer.setAnimationLoop(() => {
         k.remove(g); g.position.set(-0.55 + i * 0.32, 0.17, 0.75); g.rotation.y = i * 0.4; scene.add(g); gifts.push(g);
         const lid = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.03, 0.22), M(0xf2c35b)); lid.position.set(g.position.x, 0.27, 0.75); lid.rotation.y = g.rotation.y; scene.add(lid); giftLids.push(lid);
       });
-      say(kings[0], 'Hemos venido a adorar al Niño. Traemos oro, incienso y mirra.', 2.5, 6);
+      say(kings[0], 'Hemos venido a adorar al Niño. Traemos arroz dorado, té y laca, seda y una flor de loto.', 2.5, 6);
       sfx.bells(); discover('reyes');
     }
   }
 
+  for (const l of skyLanterns) { l.position.y += l.userData.sp * dt; l.position.x += Math.sin(t * 0.3 + l.userData.ph) * dt * 0.15; if (l.position.y > 16) l.position.y = 2.5; }
   // idle motion for the figures (a few cheap rotations per frame)
   for (const it of idlers) {
     const u = it.p.userData, A = u.arms, B = u.baseArms, H = u.head, ph = it.ph;
@@ -1298,6 +1501,9 @@ renderer.setAnimationLoop(() => {
       case 'angel':
         H.rotation.x = s1 * 0.06;
         A[0].rotation.z = B[0][1] - Math.abs(Math.sin(t * 1.8)) * 0.12; A[1].rotation.z = B[1][1] + Math.abs(Math.sin(t * 1.8)) * 0.12; break;
+      case 'hammer':
+        H.rotation.x = 0.3;
+        A[1].rotation.x = -1.0 + Math.sin(t * 6 + ph) * 0.5; A[0].rotation.x = B[0][0] - 0.1; break;
       case 'bosco': {
         const waving = ((t + 2) % 10) < 3.2;
         it.w += ((waving ? 1 : 0) - it.w) * Math.min(1, dt * 4);
